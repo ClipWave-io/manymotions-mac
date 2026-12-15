@@ -73,7 +73,7 @@ The app polls every 2 s while the job is active (backs off to 5 s after 2 minute
 Body: an **Anthropic Messages API request** (model, max_tokens, stream:true, system, messages, tools, thinking?, output_config?) exactly as `AnthropicRequestBody.build` makes it.
 Response: an **Anthropic Messages SSE stream** (`message_start`, `content_block_start/delta/stop` with `text_delta` and `input_json_delta` for tool_use, `message_delta` with `stop_reason` + usage, `message_stop`, `error`).
 Server may run the model through any provider (today: Claude via fal OpenRouter chat-completions with translation both ways). Thinking blocks are optional; when the provider gives none the server sends none.
-Models the app offers: `claude-sonnet-5` (default), `claude-opus-5`, `claude-haiku-5`. Billing: provider cost → credits at the ManyMotions agent rate, charged after each turn; 402 before starting if balance < 1 turn minimum.
+Models the app offers: `claude-sonnet-5` (default), `claude-opus-5`, `claude-haiku-5-5`. Billing: provider cost → credits at the ManyMotions agent rate, charged after each turn; 402 before starting if balance < 1 turn minimum.
 Errors before the stream starts use the JSON error envelope; errors mid-stream are an SSE `error` event `{"type":"error","error":{"type":"<code>","message":"…"}}`.
 
 ## 7. Cloud transcription
@@ -94,7 +94,7 @@ Sparkle feed: `https://manymotions.com/mac/appcast.xml`. DMG: `https://manymotio
 
 Written by the Mac client (branch `manymotions`). Items marked **server** need a decision or change on the server side.
 
-1. **server — Haiku model id.** `claude-haiku-5` is not an Anthropic model id. The app offers `claude-haiku-5-5` (Haiku 5.5) next to `claude-sonnet-5` (default) and `claude-opus-5`, and sends that id in the `/agent/stream` body. Please accept `claude-haiku-5-5` (or tell us the id to send).
+1. **server — Haiku model id.** `claude-haiku-5-5` is not an Anthropic model id. The app offers `claude-haiku-5-5` (Haiku 5.5) next to `claude-sonnet-5` (default) and `claude-opus-5`, and sends that id in the `/agent/stream` body. Please accept `claude-haiku-5-5` (or tell us the id to send).
 2. **server — `/models` without a token.** The catalogue is fetched at launch (and every 10 min) before the user may be signed in. The app sends `Authorization` only when it has a key. Please serve `GET /models` without auth too, otherwise the model pickers stay empty until sign-in (the app refetches right after sign-in and sign-out).
 3. **Agent request body.** Hosted turns send exactly `AnthropicRequestBody.build`: it always includes `thinking: {"type":"adaptive","display":"summarized"}` and `output_config: {"effort": "low|medium|high|xhigh|max"}`, plus `max_tokens: 64000`. The server must drop or translate fields its provider does not support. Extra headers sent with every agent request (all optional to read): `X-MM-Conversation-Id`, `X-MM-Trace-Id`, `X-MM-Span-Id`, `X-MM-Input-Message-Id`, `X-MM-Output-Message-Id`, `X-MM-Project-Id`, `X-MM-Agent-Telemetry` (`0`/`1`). The app refreshes `/account` after every agent turn.
 4. **401 anywhere signs the app out.** Any `unauthenticated` response deletes the stored key and shows the sign-in UI, so a 401 must only mean "this key is invalid or revoked".
