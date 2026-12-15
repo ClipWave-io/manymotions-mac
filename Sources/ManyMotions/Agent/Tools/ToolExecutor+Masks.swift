@@ -3,7 +3,7 @@ import Foundation
 extension ToolExecutor {
     private static let manageMasksAllowedKeys: Set<String> = [
         "projectId", "timelineId", "action", "clipId", "maskId", "type", "geometry", "feather", "expansion", "inverted",
-        "enabled", "name", "prompt", "removesBackground", "opacity", "points", "frame", "direction", "keyframes",
+        "enabled", "name", "prompt", "engine", "removesBackground", "opacity", "points", "frame", "direction", "keyframes",
         "strokes", "waitSeconds",
     ]
     private static let subjectFrontAllowedKeys: Set<String> = [
@@ -37,15 +37,17 @@ extension ToolExecutor {
                         throw ToolError("manage_masks: magic masks take a prompt or points, never geometry")
                     }
                     let points = try Self.maskPoints(args["points"], path: "manage_masks.points")
+                    let cloud = try Self.cloudMaskPrompt(args, clip: clip)
                     let resolved = try SubjectPrompt.resolve(args.string("prompt"), hasPoints: !points.isEmpty)
-                    if let note = resolved.note { notes.append(note) }
+                    if let note = resolved.note, cloud == nil { notes.append(note) }
                     let frame = try Self.maskFrame(args, clip: clip, editor: editor)
                     let mask = try editor.undo.perform("Magic Mask (Agent)") { () throws -> ClipMask in
                         let mask = try editor.addSubjectMask(
                             clipId: clipId, target: resolved.target, points: points, atFrame: frame,
                             direction: try Self.maskDirection(args),
                             mode: props.removesBackground == true ? .cutout : .effects,
-                            feather: props.feather ?? 0.004, actionName: "Magic Mask (Agent)"
+                            feather: props.feather ?? 0.004, actionName: "Magic Mask (Agent)",
+                            cloudPrompt: cloud
                         )
                         try editor.updateMask(clipId: clipId, maskId: mask.id, actionName: "Magic Mask (Agent)") {
                             props.apply(to: &$0)
@@ -54,7 +56,9 @@ extension ToolExecutor {
                         return mask
                     }
                     touchedMask = mask.id
-                    notes.append("Tracking runs on this Mac in the background (no credits). Status is on the mask in get_timeline; pass waitSeconds to block until ready.")
+                    notes.append(cloud == nil
+                        ? "Tracking runs on this Mac in the background (no credits). Status is on the mask in get_timeline; pass waitSeconds to block until ready."
+                        : "The ManyMotions server segments \"\(cloud!)\" across the clip (credits per second of clip). Status is on the mask in get_timeline; pass waitSeconds to block until ready.")
                 } else {
                     guard let kind = type.shapeKind else { throw ToolError("manage_masks: unsupported type") }
                     let shape = try Self.maskGeometry(args["geometry"], kind: kind, base: MaskShape())
@@ -340,4 +344,19 @@ extension ToolExecutor {
         }
     }
 
+
+    /// engine "cloud": the prompt to segment on the ManyMotions server, after checking it can run; nil for on-device masks.
+    static func cloudMaskPrompt(_ args: [String: Any], clip: Clip) throws -> String? {
+        guard let engine = args.string("engine") else { return nil }
+        guard engine == "cloud" || engine == "device" else { throw ToolError("manage_masks.engine: device or cloud.") }
+        guard engine == "cloud" else { return nil }
+        guard let prompt = args.string("prompt")?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty else {
+            throw ToolError("manage_masks: engine cloud needs a prompt naming what to mask, e.g. \"red car\".")
+        }
+        guard clip.mediaType == .video else { throw ToolError("manage_masks: cloud masks are for video clips; use the on-device mask on images.") }
+        guard CloudSmartMask.model != nil else { throw ToolError(CloudSmartMask.Failure.unavailable.localizedDescription) }
+        guard AccountService.shared.isSignedIn else { throw ToolError("Cloud masks need a ManyMotions sign-in. Tell the user to sign in, or use the on-device mask.") }
+        guard AccountService.shared.hasCredits else { throw ToolError("Out of credits for a cloud mask. Use the on-device mask or add credits.") }
+        return prompt
+    }
 }

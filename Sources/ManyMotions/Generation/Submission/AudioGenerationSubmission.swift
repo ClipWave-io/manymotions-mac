@@ -9,6 +9,8 @@ struct AudioGenerationSubmission {
     let folderId: String?
     let references: [MediaAsset]
     let trimmedSourceOverride: TrimmedSource?
+    /// Results the job returns (stem separation: one per stem).
+    var outputCount = 1
 
     @MainActor
     @discardableResult
@@ -73,6 +75,7 @@ struct AudioGenerationSubmission {
             references: references,
             trimmedSourceOverride: shouldExtractAudio ? nil : trimmedSourceOverride,
             name: name,
+            numImages: outputCount,
             folderId: folderId,
             buildParams: buildParams,
             snapshotRefs: snapshotRefs,

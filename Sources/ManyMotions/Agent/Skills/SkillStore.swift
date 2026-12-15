@@ -380,10 +380,13 @@ final class SkillStore {
         }.value
     }
 
-    /// One-line list of skills; full content loads on demand.
+    /// One-line list of the user's templates; full content loads on demand with get_skills.
     var skillIndex: String {
-        skills.map { "- \($0.id): \($0.description)" }.joined(separator: "\n")
+        skills.map { "- local/\($0.id): \($0.description)" }.joined(separator: "\n")
     }
+
+    /// The folder this store reads and writes.
+    var storageURL: URL { storageDirectory }
 
     func openFolder() {
         try? FileManager.default.createDirectory(

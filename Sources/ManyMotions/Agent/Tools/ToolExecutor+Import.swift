@@ -6,7 +6,7 @@ extension ToolExecutor {
     nonisolated static let remoteImportRequestTimeout: TimeInterval = 15 * 60
 
     private static let importMediaAllowedKeys: Set<String> = ["source", "name", "folder"]
-    private static let importSourceAllowedKeys: Set<String> = ["url", "path", "bytes", "matte", "mimeType"]
+    private static let importSourceAllowedKeys: Set<String> = ["url", "path", "bytes", "matte", "mimeType", "asset", "skill"]
     private nonisolated static let acceptedMimeTypesMessage = "Accepted: video/mp4, video/quicktime, audio/mpeg, audio/wav, audio/aac, audio/mp4, audio/aiff, audio/x-caf, audio/flac, image/png, image/jpeg, image/tiff, image/heic, application/x-subrip, text/vtt."
 
     private struct ImportPathStatus: Sendable {
@@ -32,9 +32,11 @@ extension ToolExecutor {
         let matte = source["matte"] as? [String: Any]
         let mimeType = source.string("mimeType")
 
-        let setCount = [urlStr, pathStr, bytesStr].compactMap { $0 }.count + (matte == nil ? 0 : 1)
+        let assetId = source.string("asset")
+        let skillRef = source.string("skill")
+        let setCount = [urlStr, pathStr, bytesStr, assetId, skillRef].compactMap { $0 }.count + (matte == nil ? 0 : 1)
         guard setCount == 1 else {
-            throw ToolError("source must set exactly one of 'url', 'path', 'bytes', or 'matte' (got \(setCount))")
+            throw ToolError("source must set exactly one of 'url', 'path', 'bytes', 'matte', 'asset', or 'skill' (got \(setCount))")
         }
 
         let folderId = try resolveFolder(args, editor: editor)
@@ -42,6 +44,13 @@ extension ToolExecutor {
 
         if let pathStr {
             return try await importFromPath(editor: editor, path: pathStr, name: providedName, folderId: folderId)
+        }
+        if let assetId {
+            let media = try assetFromLibrary(assetId, path: "source.asset")
+            return try await importFromPath(editor: editor, path: media.url.path, name: providedName, folderId: folderId)
+        }
+        if let skillRef {
+            return try await importFromPath(editor: editor, path: try skillImportPath(skillRef).path, name: providedName, folderId: folderId)
         }
         if let bytesStr {
             guard let mimeType else {
@@ -56,6 +65,20 @@ extension ToolExecutor {
             return try importFromURL(editor: editor, urlString: urlStr, mimeOverride: mimeType, name: providedName, folderId: folderId)
         }
         throw ToolError("unreachable")
+    }
+
+    /// A skill file ref imports that file; a skill ref imports the skill's media (its assets folder when it has one).
+    private func skillImportPath(_ ref: String) throws -> URL {
+        if let file = TemplateLibrary.resolveFileRef(ref, store: skillStore) { return file.url }
+        guard let entry = TemplateLibrary.find(ref, store: skillStore) else {
+            throw ToolError("source.skill: unknown skill or file '\(ref)'. Use a ref from get_skills.")
+        }
+        let assets = entry.folder.appendingPathComponent("assets", isDirectory: true)
+        let folder = FileManager.default.fileExists(atPath: assets.path) ? assets : entry.folder
+        guard TemplateLibrary.files(in: entry).contains(where: { ["video", "image", "audio"].contains(TemplateLibrary.fileKind($0.url)) }) else {
+            throw ToolError("source.skill: \(entry.ref) has no media files to import.")
+        }
+        return folder
     }
 
     private func importFromPath(editor: EditorViewModel, path: String, name: String?, folderId: String?) async throws -> ToolResult {

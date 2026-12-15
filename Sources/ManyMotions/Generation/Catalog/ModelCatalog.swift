@@ -313,6 +313,8 @@ struct AudioCaps: Decodable, Sendable {
     let defaultTargetLanguage: String?
     /// Alternative modes of one model, e.g. stem-separation.
     let modes: [String]?
+    /// The server can search a voice library for this model (GET /voices). Defaults to true when the model lists voices.
+    let supportsVoiceSearch: Bool?
 }
 
 struct AudioDurationRange: Decodable, Sendable {

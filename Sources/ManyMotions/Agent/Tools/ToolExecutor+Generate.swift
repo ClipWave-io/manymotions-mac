@@ -5,7 +5,7 @@ extension ToolExecutor {
     private var canUsePaidModels: Bool { AccountService.shared.isPaid }
     private func modelAvailable(paidOnly: Bool) -> Bool { canUsePaidModels || !paidOnly }
 
-    private func requirePlan(for modelId: String, paidOnly: Bool) throws {
+    func requirePlan(for modelId: String, paidOnly: Bool) throws {
         if paidOnly && !canUsePaidModels {
             throw ToolError(
                 "Model '\(modelId)' requires a paid plan. Pick a free model from list_models, "
@@ -320,7 +320,7 @@ extension ToolExecutor {
     func generateAudio(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
         try requireGenerationAccess(args)
         if args["sourceClipId"] != nil {
-            return try separateStems(editor, args)
+            return try await separateStems(editor, args)
         }
         let modelId = try args.string("model") ?? defaultModelId(
             AudioModelConfig.allModels.map { (id: $0.id, paidOnly: $0.paidOnly) }, kind: "audio")
@@ -720,6 +720,7 @@ extension ToolExecutor {
             info["voiceCount"] = voices.count
         }
         if let defaultVoice = m.defaultVoice { info["defaultVoice"] = defaultVoice }
+        if m.supportsVoiceSearch { info["supportsVoiceSearch"] = true }
         if let durations = m.durations { info["durations"] = durations }
         if m.maxReferenceImages > 0 { info["maxReferenceImages"] = m.maxReferenceImages }
         if m.maxReferenceAudios > 0 { info["maxReferenceAudios"] = m.maxReferenceAudios }

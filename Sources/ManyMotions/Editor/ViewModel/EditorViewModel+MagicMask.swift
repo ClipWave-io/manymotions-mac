@@ -63,7 +63,8 @@ extension EditorViewModel {
         direction: SubjectMask.Direction = .both,
         mode: ClipMask.Mode = .cutout,
         feather: Double = 0.004,
-        actionName: String = "Add Magic Mask"
+        actionName: String = "Add Magic Mask",
+        cloudPrompt: String? = nil
     ) throws -> ClipMask {
         let clip = try maskedClip(clipId)
         let seedFrame = frame ?? clip.startFrame
@@ -73,8 +74,9 @@ extension EditorViewModel {
             mode: mode,
             feather: feather,
             subject: SubjectMask(target: target, pass: pass(for: clip, frame: seedFrame, direction: direction, points: points),
-                                 mediaRef: clip.mediaRef)
+                                 mediaRef: clip.mediaRef, cloudPrompt: cloudPrompt)
         )
+        if let version = mask.subject?.version, cloudPrompt != nil { cloudMaskRequests.insert(version) }
         mutateClips(ids: [clipId], actionName: actionName) { $0.masks = ($0.masks ?? []) + [mask] }
         startMagicMaskJobs()
         return mask
@@ -283,6 +285,11 @@ extension EditorViewModel {
             return
         }
         for (subject, isImage) in subjects where magicMasks.status(version: subject.version) == .pending {
+            // A cloud mask is paid: it only runs for the request that created it, never again on reopen.
+            if subject.cloudPrompt != nil, !cloudMaskRequests.contains(subject.version) {
+                magicMasks.finish(subject.version, failure: "The cloud mask was interrupted before it finished. Create it again.")
+                continue
+            }
             startMagicMaskJob(subject, isImage: isImage)
         }
     }
@@ -323,10 +330,19 @@ extension EditorViewModel {
         let task = Task { [weak self] in
             do {
                 let parent: MagicMaskFrames? = if let parentURL { try await MagicMaskFiles.loadFrames(at: parentURL) } else { nil }
-                let job = MagicMaskTracker.Job(sourceURL: sourceURL, isImage: isImage, target: subject.target,
-                                               pass: subject.pass, parent: parent, strokes: subject.strokes)
-                let frames = try await MagicMaskTracker.run(job) { value in
-                    Task { @MainActor in store.report(version, progress: value) }
+                let frames: MagicMaskFrames
+                if let prompt = subject.cloudPrompt, let pass = subject.pass, parent == nil {
+                    frames = try await CloudSmartMask.run(
+                        sourceURL: sourceURL, startSeconds: pass.startSeconds, endSeconds: pass.endSeconds, prompt: prompt
+                    ) { value in
+                        Task { @MainActor in store.report(version, progress: value) }
+                    }
+                } else {
+                    let job = MagicMaskTracker.Job(sourceURL: sourceURL, isImage: isImage, target: subject.target,
+                                                   pass: subject.pass, parent: parent, strokes: subject.strokes)
+                    frames = try await MagicMaskTracker.run(job) { value in
+                        Task { @MainActor in store.report(version, progress: value) }
+                    }
                 }
                 let staged = try await MagicMaskFiles.stage(frames)
                 guard let self, !Task.isCancelled else {

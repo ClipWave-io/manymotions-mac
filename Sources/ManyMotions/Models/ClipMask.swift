@@ -121,6 +121,8 @@ struct SubjectMask: Codable, Sendable, Equatable {
     var pass: Pass?
     var strokes: [MaskStroke] = []
     var mediaRef: String
+    /// Set when the mask is segmented by the ManyMotions server from this prompt instead of on this Mac.
+    var cloudPrompt: String? = nil
 
     var fileName: String { Self.fileName(version: version) }
     var framesFileName: String { Self.framesFileName(version: version) }

@@ -62,9 +62,16 @@ enum BackendGenerationStatus: String, Decodable, Sendable {
 }
 
 struct BackendGenerationJob: Decodable, Sendable {
+    /// One separated stem of a stem-separation job (contract §5).
+    struct Stem: Decodable, Sendable, Equatable {
+        let role: String
+        let url: String
+    }
+
     let _id: String
     let status: BackendGenerationStatus
     let resultUrls: [String]?
+    var resultStems: [Stem]? = nil
     let errorMessage: String?
     let costCredits: Int?
     let refundedCredits: Int?

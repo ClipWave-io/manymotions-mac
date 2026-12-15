@@ -43,11 +43,11 @@ struct SkillUsageAnalyticsTests {
         #expect(SkillStore.skillOrigin(installedSHA: nil, localSHA: "local") == .local)
     }
 
-    @Test @MainActor func unknownSkillReadIsRejectedBeforeItCanBeTracked() {
+    @Test @MainActor func unknownSkillReadIsRejectedBeforeItCanBeTracked() async {
         let editor = EditorViewModel()
         let executor = ToolExecutor(editor: editor)
 
-        let result = executor.readSkill(["id": UUID().uuidString])
+        let result = await executor.execute(name: "get_skills", args: ["id": UUID().uuidString])
 
         #expect(result.isError)
     }

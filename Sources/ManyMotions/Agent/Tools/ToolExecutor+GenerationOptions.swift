@@ -63,8 +63,14 @@ extension ToolExecutor {
         return mode
     }
 
-    /// generate_audio with sourceClipId: stem separation of a clip's visible span through ManyMotions.
-    func separateStems(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
+    /// Stem roles a stem-separation model returns, in result order (contract §4a).
+    nonisolated static func stemRoles(model: String) -> [String] {
+        model.hasSuffix("music-stems") ? ["voice", "drums", "bass", "other"] : ["voice", "music", "sfx"]
+    }
+
+    /// generate_audio with sourceClipId: separates a clip's visible span into stems through ManyMotions
+    /// and places each stem on its own audio track under the clip, as one undoable step.
+    func separateStems(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
         guard let clipId = args.string("sourceClipId") else { throw ToolError("sourceClipId must be a clip id string.") }
         guard args["sourceMediaRef"] == nil else { throw ToolError("Pass sourceClipId or sourceMediaRef, not both.") }
         guard let clip = editor.clipFor(id: clipId) else { throw ToolError("Clip not found on this timeline: \(clipId)") }
@@ -83,6 +89,67 @@ extension ToolExecutor {
         } else {
             throw ToolError("Stem separation isn't available on ManyMotions yet: no model in the catalog offers the '\(Self.stemSeparationMode)' mode. Nothing was sent or charged.")
         }
-        throw ToolError("Stem separation with \(model.displayName) needs the per-stem result contract described in MANYMOTIONS_API.md, which this app version doesn't read yet. Nothing was sent or charged.")
+        try requirePlan(for: model.id, paidOnly: model.paidOnly)
+        guard let source = editor.mediaAssetsById[clip.mediaRef] else { throw ToolError("The clip's media isn't in the project.") }
+        if source.type == .video, !source.hasAudio { throw ToolError("\(clipId) has no sound to separate.") }
+        let fps = max(1, editor.timeline.fps)
+        let spanSeconds = Double(clip.durationFrames) * clip.speed / Double(fps)
+        if let err = model.validate(spanSeconds: spanSeconds) { throw ToolError(err) }
+        let durationSeconds = max(1, Int(spanSeconds.rounded(.up)))
+        let roles = Self.stemRoles(model: model.id)
+
+        var params = AudioGenerationParams(
+            prompt: "", voice: nil, lyrics: nil, styleInstructions: nil, instrumental: false,
+            durationSeconds: durationSeconds, videoURL: nil, sourceURL: nil, targetLanguage: nil, multilingual: nil
+        )
+        params.mode = Self.stemSeparationMode
+        if let quote = dryRunQuote(args, model: model.displayName,
+                                   credits: CostEstimator.audioCost(model: model, prompt: "", durationSeconds: durationSeconds,
+                                                                    input: source.type == .video ? .video : .audio),
+                                   details: ["durationSeconds": durationSeconds, "stems": roles]) {
+            return quote
+        }
+
+        var genInput = GenerationInput(
+            prompt: "", model: model.id, duration: durationSeconds, aspectRatio: "", resolution: nil,
+            voice: nil, lyrics: nil, styleInstructions: nil, instrumental: nil, targetLanguage: nil, multilingual: nil
+        )
+        genInput.mode = params.mode
+        genInput.audioInput = source.type == .video ? AudioModelConfig.Input.video.rawValue : AudioModelConfig.Input.audio.rawValue
+        genInput.setAudioSourceAsset(source)
+        let trimmed = clip.trimStartFrame > 0 || clip.trimEndFrame > 0
+            ? TrimmedSource(sourceURL: source.url, trimStartFrame: clip.trimStartFrame, trimEndFrame: clip.trimEndFrame,
+                            sourceFramesConsumed: clip.sourceFramesConsumed, fps: fps)
+            : nil
+        var submission = AudioGenerationSubmission.make(
+            genInput: genInput, model: model, params: params,
+            name: "\((source.name as NSString).deletingPathExtension) stems",
+            folderId: try resolveFolder(args, editor: editor, fallbackReferences: [source]),
+            references: [source], trimmedSourceOverride: trimmed
+        )
+        submission.outputCount = roles.count
+
+        let placed: [String] = editor.undo.perform("Separate Stems (Agent)") {
+            let before = Set(editor.mediaAssets.map(\.id))
+            submission.submit(
+                service: editor.generationService, projectURL: editor.projectURL, editor: editor,
+                onComplete: { asset in editor.finalizeGeneratingClip(placeholderId: asset.id, asset: asset) }
+            )
+            let placeholders = editor.mediaAssets.filter { !before.contains($0.id) }
+            for (index, placeholder) in placeholders.enumerated() where roles.indices.contains(index) {
+                editor.renameMediaAsset(id: placeholder.id, name: "\(placeholder.name): \(roles[index])")
+                _ = editor.placeGeneratingAudioClip(
+                    placeholderId: placeholder.id, startFrame: clip.startFrame,
+                    spanSeconds: spanSeconds, actionName: "Separate Stems"
+                )
+            }
+            return placeholders.map(\.id)
+        }
+        return .ok(Self.jsonString([
+            "status": "generating",
+            "model": model.displayName,
+            "stems": zip(roles, placed).map { ["role": $0, "mediaRef": $1] },
+            "note": "Each stem is placed on its own audio track at the clip's start and fills in when the job finishes (poll get_media). The original clip is unchanged: lower or mute its audio with set_clip_properties if only the stems should play.",
+        ]) ?? "{}")
     }
 }

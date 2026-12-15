@@ -82,8 +82,13 @@ enum ToolName: String, CaseIterable, Sendable {
     case getAccount = "get_account"
     case manageAccount = "manage_account"
     case getUsage = "get_usage"
-    case readSkill = "read_skill"
-    case manageSkills = "manage_skills"
+
+    // Library
+    case getSkills = "get_skills"
+    case saveSkill = "save_skill"
+    case getAssets = "get_assets"
+    case manageAssets = "manage_assets"
+    case searchVoices = "search_voices"
 }
 
 struct AgentTool: @unchecked Sendable {
@@ -344,8 +349,10 @@ enum ToolDefinitions {
                 properties: [
                     "source": [
                         "type": "object",
-                        "description": "Exactly one of url, path, bytes, or matte must be set. mimeType is required when bytes is set; for url it acts as a type-inference override.",
+                        "description": "Exactly one of url, path, bytes, matte, asset, or skill must be set. mimeType is required when bytes is set; for url it acts as a type-inference override.",
                         "properties": [
+                            "asset": ["type": "string", "description": "Image, video, or audio asset id (its path) from get_assets. Referenced in place, not copied."],
+                            "skill": ["type": "string", "description": "A template's ref from get_skills (imports its media files) or one file's ref from get_skills(id) files."],
                             "url": ["type": "string", "description": "HTTPS URL. Pre-signed URLs are fine but must not expire mid-download."],
                             "path": ["type": "string", "description": "Absolute local file or directory path, readable by the ManyMotions process. Files are referenced in place and must remain available. A directory is imported recursively and its folder structure is replicated as media folders."],
                             "bytes": ["type": "string", "description": "Base64-encoded media data. Prefer url or path for anything over ~10MB."],
@@ -807,6 +814,7 @@ enum ToolDefinitions {
                         ],
                     ],
                     "prompt": ["type": "string", "description": "Magic create: comma-separated things to include, e.g. \"person\"."],
+                    "engine": ["type": "string", "enum": ["device", "cloud"], "description": "Magic create. device (default, free) segments people and the foreground subject on this Mac. cloud segments any object the prompt names (\"red car, dog\") on the ManyMotions server, for video clips up to 60 s, charged per second of clip; use it when the prompt is not a person or main subject."],
                     "points": ["type": "array", "items": ["type": "array", "items": ["type": "number"]], "description": "Magic: up to 8 [x, y] seeds on the source frame."],
                     "frame": ["type": "integer", "description": "Magic: timeline frame inside the clip to seed or re-track from."],
                     "direction": ["type": "string", "enum": SubjectMask.Direction.allCases.map(\.rawValue)],
@@ -1463,52 +1471,128 @@ enum ToolDefinitions {
             .joined(separator: "\n")
     }
 
-    /// In-app assistant only
-    static let readSkill = AgentTool(
-        name: .readSkill,
-        description: "Load the full instructions for one of the skills listed under # Skills in your system prompt. Call this before starting a task that matches a skill's description, then follow the returned procedure. Pass the id exactly as listed.",
-        inputSchema: objectSchema(
-            properties: [
-                "id": ["type": "string", "description": "The skill id, exactly as listed under # Skills."],
-            ],
-            required: ["id"]
-        )
-    )
-
-    /// In-app assistant only
-    static let manageSkills = AgentTool(
-        name: .manageSkills,
-        description: "Create, update, or permanently remove reusable skills for the in-app assistant. Set `action` to: `create` with name, description, and complete Markdown instructions; `update` with an exact skill id and at least one field to replace; or `remove` with an exact skill id. Updates are partial patches, but `instructions`, when present, replaces the complete Markdown body, so call read_skill first when preserving existing instructions. Use remove only when the user explicitly asks to delete that skill. The app generates and returns a stable id for created skills.",
-        inputSchema: objectSchema(
-            properties: [
-                "action": [
-                    "type": "string",
-                    "enum": ["create", "update", "remove"],
-                    "description": "Skill operation.",
+    /// Templates (skills), the Assets library, and voice search. Both the MCP server and the in-app agent get them.
+    static let library: [AgentTool] = [
+        AgentTool(
+            name: .getSkills,
+            description: "Read the template library. The app calls skills \"templates\"; tools keep the skill naming. Without id: lists every template with id, source, ref, title, description, category, and tags (filter with source or tags). Sources: manymotions (bundled ManyMotions templates), palmier (bundled Apache-2.0 skills from palmier-skills), local (the user's own, saved with save_skill). With id: returns that template's full Markdown instructions, starter hints (aspect, duration), its folder, and its files with refs. With id and file: returns a text file from the template in chunks (continue with offset = nextOffset). Follow a matching template before building an edit, title, look, or layout from scratch. Media files in a template are looked at with inspect_media skill and brought into a project with import_media source.skill.",
+            inputSchema: objectSchema(
+                properties: [
+                    "id": ["type": "string", "description": "Optional. Template id from the listing (or source/id, or its ref)."],
+                    "file": ["type": "string", "description": "Optional, with id. Relative path of a text file in the template, e.g. 'references/notes.md'."],
+                    "offset": ["type": "integer", "description": "Optional, with file. Character offset to continue from (the previous nextOffset)."],
+                    "source": ["type": "string", "enum": TemplateSource.allCases.map(\.rawValue), "description": "Optional. Limit the listing to one source, or pick the copy from that source when an id exists in several."],
+                    "tags": ["type": "array", "items": ["type": "string"], "description": "Optional. Only templates carrying every one of these tags."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .saveSkill,
+            description: "Save a reusable template (skill) to the user's library, only when the user asks to keep an edit, look, or workflow. Before saving, work out what was really done (timeline, transcript, the raw sources vs the cut) and write instructions a fresh session can follow with this app's tools: canvas, exact text styles and positions, layout slots, grade values, motion presets, transitions, pacing rules, and how to adapt to new footage. Optional files copies ready project media into the template's assets/ folder; previewRange renders a poster frame from that span of the timeline. A name already in use is refused unless replace is true.",
+            inputSchema: objectSchema(
+                properties: [
+                    "name": ["type": "string", "description": "Template id and folder name: lowercase letters, digits, and single hyphens, at most 64 characters, e.g. 'sunset-travel-reel'."],
+                    "title": ["type": "string", "description": "Display name, e.g. 'Sunset Travel Reel'."],
+                    "description": ["type": "string", "description": "What it makes and when to use it, at most 1024 characters. Agents pick templates by this text."],
+                    "instructions": ["type": "string", "description": "The recipe in Markdown: steps with tools and values, and how to check the result."],
+                    "tags": ["type": "array", "items": ["type": "string"], "description": "Optional lowercase tags, e.g. ['travel', 'vertical']."],
+                    "files": [
+                        "type": "array",
+                        "description": "Optional. Ready video, image, or audio project media to copy into assets/.",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "mediaRef": ["type": "string", "description": "Media id from get_media."],
+                                "name": ["type": "string", "description": "Optional file name without extension: lowercase letters, digits, single hyphens."],
+                            ],
+                            "required": ["mediaRef"],
+                        ],
+                    ],
+                    "timelineId": ["type": "string", "description": "Timeline for previewRange. Omit for the timeline open in the editor."],
+                    "previewRange": [
+                        "type": "object",
+                        "description": "Optional. Frame span of the timeline (at most 120 s) whose middle frame becomes the template's poster.",
+                        "properties": [
+                            "startFrame": ["type": "integer", "description": "First frame, inclusive."],
+                            "endFrame": ["type": "integer", "description": "End frame, exclusive."],
+                        ],
+                        "required": ["startFrame", "endFrame"],
+                    ],
+                    "replace": ["type": "boolean", "description": "Optional. true overwrites the user's template with the same name."],
                 ],
-                "id": [
-                    "type": "string",
-                    "description": "Update/remove only. Exact skill id listed under # Skills.",
+                required: ["name", "title", "description", "instructions"]
+            )
+        ),
+        AgentTool(
+            name: .getAssets,
+            description: "Read the user's Assets library, shared by all projects: brand marks, logos, music beds, voice and character references, approved generations, and documents (briefs, scripts, brand guides). Each location is a folder on disk (My Assets plus folders the user added, such as Drive or Dropbox folders); an asset's id is its absolute path. Without folder: lists the locations with their subfolders and first files. With folder: lists that folder's files (paged by 100 in name order, continue with offset) and direct subfolders. Check Assets before generating or asking for something the user may already have. Image, video, and audio ids work with inspect_media asset and import_media source.asset; documents are context to read, not media.",
+            inputSchema: objectSchema(
+                properties: [
+                    "folder": ["type": "string", "description": "Optional. Absolute path of a location or a folder inside one."],
+                    "offset": ["type": "integer", "minimum": 0, "description": "Optional, with folder. Files to skip. Default 0."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .manageAssets,
+            description: "Change the Assets library: add files (copies; originals stay put), move them between folders of the same location, rename them, or move them to the Trash. Open projects that use a moved or renamed asset follow it. Save something to Assets when the user asks, or offer to when a costly result is clearly meant for reuse (a brand graphic, a character reference); never save drafts. File into the user's existing folders by role and give assets descriptive names. Every entry is checked before anything changes; per-entry failures are listed in failed.",
+            inputSchema: objectSchema(
+                properties: [
+                    "add": [
+                        "type": "array",
+                        "description": "Files to copy into Assets. Each entry sets exactly one of mediaRef or path.",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "mediaRef": ["type": "string", "description": "Ready image, video, or audio media id from get_media (needs an open project)."],
+                                "path": ["type": "string", "description": "Absolute path of any file on disk. Media becomes an image, video, or audio asset; anything else a document. Folders and symbolic links are refused."],
+                                "into": ["type": "string", "description": "Optional absolute folder inside a location; created if missing. Default: the root of My Assets."],
+                                "name": ["type": "string", "description": "Optional name without a path; the extension is kept."],
+                            ],
+                        ],
+                    ],
+                    "moves": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "asset": ["type": "string", "description": "Asset id from get_assets."],
+                                "into": ["type": "string", "description": "Absolute folder in the same location; created if missing."],
+                            ],
+                            "required": ["asset", "into"],
+                        ],
+                    ],
+                    "renames": [
+                        "type": "array",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "asset": ["type": "string", "description": "Asset id from get_assets."],
+                                "name": ["type": "string", "description": "New name without a path; the extension is kept."],
+                            ],
+                            "required": ["asset", "name"],
+                        ],
+                    ],
+                    "deletes": ["type": "array", "items": ["type": "string"], "description": "Asset ids to move to the Trash."],
+                    "onConflict": ["type": "string", "enum": ["keepBoth", "replace"], "description": "For add and moves when the name is taken: keepBoth (default) adds a number; replace moves the existing file to the Trash. Renames never replace."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .searchVoices,
+            description: "Find a voice for a text-to-speech model whose list_models entry has supportsVoiceSearch=true. Page 1 includes the model's matching standard voices (untagged, so only when gender and language are omitted); voices lists matches from the ManyMotions voice library with gender, language, accent, description, and a previewUrl to listen to. hasMore tells whether another page exists. If the library is unreachable the result says libraryUnavailable and only standard voices are listed. Pass the chosen id as generate_audio's voice.",
+            inputSchema: objectSchema(
+                properties: [
+                    "model": ["type": "string", "description": "Audio model id from list_models with supportsVoiceSearch=true."],
+                    "query": ["type": "string", "description": "Optional words to match, e.g. 'warm narrator' or 'british'. Omit to browse the top voices."],
+                    "gender": ["type": "string", "enum": ["female", "male"], "description": "Optional. Only voices tagged with this gender."],
+                    "language": ["type": "string", "description": "Optional language code, e.g. 'en', 'it', 'ja'."],
+                    "page": ["type": "integer", "minimum": 1, "maximum": 50, "description": "Optional 1-based page. Ask for the next page only when hasMore is true."],
                 ],
-                "name": [
-                    "type": "string",
-                    "maxLength": Skill.Limits.maximumNameLength,
-                    "description": "Create/update. Concise skill display name on one line.",
-                ],
-                "description": [
-                    "type": "string",
-                    "maxLength": Skill.Limits.maximumDescriptionLength,
-                    "description": "Create/update. One-line trigger description explaining when the assistant should use the skill.",
-                ],
-                "instructions": [
-                    "type": "string",
-                    "maxLength": Skill.Limits.maximumInstructionsLength,
-                    "description": "Create/update. Complete replacement Markdown instructions without YAML frontmatter.",
-                ],
-            ],
-            required: ["action"]
-        )
-    )
+                required: ["model"]
+            )
+        ),
+    ]
 
     /// MCP server only
     static let manageProject = AgentTool(
@@ -1535,8 +1619,8 @@ enum ToolDefinitions {
         )
     )
 
-    static let mcpServer: [AgentTool] = (all + [manageProject]).map { $0.withScopeParameters(includeProject: true) }
-    static let inAppAgent: [AgentTool] = (all + [readSkill, manageSkills]).map { $0.withScopeParameters(includeProject: false) }
+    static let mcpServer: [AgentTool] = (all + library + [manageProject]).map { $0.withScopeParameters(includeProject: true) }
+    static let inAppAgent: [AgentTool] = (all + library).map { $0.withScopeParameters(includeProject: false) }
 
     private static func textTransformProperties() -> [String: [String: Any]] {
         [

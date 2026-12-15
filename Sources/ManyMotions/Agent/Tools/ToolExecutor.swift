@@ -20,6 +20,9 @@ final class ToolExecutor {
     var ledgerAuthor: String { analyticsSessionID }
     let exportQueue: ExportQueue
     let skillStore: SkillStore
+    let assetLibrary: AssetLibrary
+    /// Voice library search; tests replace it to avoid the network.
+    var voiceFetch: VoiceLibrary.Fetch = VoiceLibrary.liveFetch
     let visualSearchModel: any VisualSearchModelLoading
 
     var editor: EditorViewModel? {
@@ -39,12 +42,14 @@ final class ToolExecutor {
         editor: EditorViewModel,
         exportQueue: ExportQueue = .shared,
         skillStore: SkillStore = .shared,
+        assetLibrary: AssetLibrary = .shared,
         visualSearchModel: any VisualSearchModelLoading = VisualModelLoader.shared
     ) {
         self.inAppEditor = editor
         self.frontmostProjectProvider = nil
         self.exportQueue = exportQueue
         self.skillStore = skillStore
+        self.assetLibrary = assetLibrary
         self.visualSearchModel = visualSearchModel
     }
 
@@ -59,6 +64,7 @@ final class ToolExecutor {
         self.boundProject = project
         self.exportQueue = exportQueue
         self.skillStore = .shared
+        self.assetLibrary = .shared
         self.visualSearchModel = visualSearchModel
     }
 
@@ -118,13 +124,20 @@ final class ToolExecutor {
 
         // project tools act on AppState before editor is available
         switch tool {
-        case .manageProject, .getAccount, .manageAccount, .getUsage:
+        case .manageProject, .getAccount, .manageAccount, .getUsage, .getSkills, .searchVoices, .getAssets, .manageAssets:
             let result: ToolResult
             do {
                 switch tool {
                 case .getAccount: result = try getAccount(args)
                 case .manageAccount: result = try manageAccount(args)
                 case .getUsage: result = try await getUsage(args)
+                case .getSkills: result = try getSkills(args)
+                case .searchVoices: result = try await searchVoices(args)
+                case .getAssets, .manageAssets:
+                    let scope = try resolveScope(tool, args)
+                    result = tool == .getAssets
+                        ? try getAssets(scope.args)
+                        : try manageAssets(scope.args, editor: scope.editor)
                 default: result = await manageProject(args)
                 }
             } catch {
@@ -435,7 +448,6 @@ final class ToolExecutor {
         case .manageMarkers: return try manageMarkers(editor, args)
         case .manageSnapshots: return try manageSnapshots(editor, args)
         case .manageComments: return try manageComments(editor, args)
-        case .readSkill: return readSkill(args)
         default: return nil
         }
     }
@@ -460,27 +472,13 @@ final class ToolExecutor {
         case .generateAudio: return try await generateAudio(editor, args)
         case .importMedia: return try await importMedia(editor, args)
         case .sendFeedback: return try await sendFeedback(editor, args)
-        case .manageSkills: return try await manageSkills(args)
+        case .saveSkill: return try await saveSkill(editor, args)
         case .manageProject: return await manageProject(args)
         default:
             throw ToolError("\(tool.rawValue) has no implementation.")
         }
     }
 
-    func readSkill(_ args: [String: Any]) -> ToolResult {
-        guard let id = args.string("id") else {
-            return .error("read_skill requires an 'id'.")
-        }
-        guard let body = skillStore.body(for: id) else {
-            return .error("Unknown skill: \(id)")
-        }
-        Analytics.captureSkillRead(
-            skillID: id,
-            skillSHA: skillStore.contentSHA(for: id),
-            skillOrigin: skillStore.origin(for: id).rawValue
-        )
-        return .ok(body)
-    }
 
     // Shared helpers used by tool extensions in other files.
 

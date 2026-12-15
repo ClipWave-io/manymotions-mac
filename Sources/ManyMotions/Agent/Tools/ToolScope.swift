@@ -14,11 +14,12 @@ enum ToolTarget {
 extension ToolName {
     var target: ToolTarget {
         switch self {
-        case .manageProject, .listModels, .sendFeedback, .readSkill, .manageSkills, .getAccount, .manageAccount, .getUsage:
+        case .manageProject, .listModels, .sendFeedback, .getAccount, .manageAccount, .getUsage, .getSkills, .searchVoices:
             .none
-        case .createTimeline, .manageExports, .getMedia, .searchMedia, .organizeMedia, .undo, .detectBeats:
+        case .createTimeline, .manageExports, .getMedia, .searchMedia, .organizeMedia, .undo, .detectBeats,
+             .getAssets, .manageAssets:
             .project
-        case .exportProject, .manageSnapshots, .manageComments, .detectScenes, .setActiveTimeline:
+        case .exportProject, .manageSnapshots, .manageComments, .detectScenes, .setActiveTimeline, .saveSkill:
             .timelineArgument
         default:
             .timeline

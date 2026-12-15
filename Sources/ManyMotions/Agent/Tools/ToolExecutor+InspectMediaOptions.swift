@@ -38,25 +38,16 @@ extension ToolExecutor {
         let given = ["mediaRef", "skill", "asset"].filter { args[$0] != nil }
         guard given.count == 1 else { throw ToolError("inspect_media: pass exactly one of mediaRef, skill, or asset.") }
         if let mediaRef = args.string("mediaRef") { return try asset(mediaRef, editor: editor) }
-        if args["asset"] != nil {
-            throw ToolError("inspect_media: the shared Assets library isn't available yet. Import the file with import_media and pass its mediaRef.")
-        }
+        if let id = args.string("asset") { return try assetFromLibrary(id, path: "inspect_media.asset") }
         guard let ref = args.string("skill"), ref.hasPrefix("skill:") else {
-            throw ToolError("inspect_media.skill: expected a ref like 'skill:<skill-id>/assets/board.jpg'.")
+            throw ToolError("inspect_media.skill: expected a file ref like 'skill:local/warm-look/assets/board.jpg' from get_skills(id).")
         }
-        var relative = String(ref.dropFirst("skill:".count))
-        if relative.hasPrefix("local/") { relative.removeFirst("local/".count) }
-        let root = SkillStore.directory.standardizedFileURL
-        let url = root.appendingPathComponent(relative).standardizedFileURL
-        guard url.path.hasPrefix(root.path + "/"), FileManager.default.fileExists(atPath: url.path) else {
-            throw ToolError("inspect_media.skill: no file at \(ref).")
+        guard let resolved = TemplateLibrary.resolveFileRef(ref, store: skillStore) else {
+            throw ToolError("inspect_media.skill: no file at \(ref). Use a ref from get_skills(id) files.")
         }
-        let type: ClipType
-        switch url.pathExtension.lowercased() {
-        case "jpg", "jpeg", "png", "heic", "webp", "gif", "tif", "tiff": type = .image
-        case "mov", "mp4", "m4v": type = .video
-        case "m4a", "mp3", "wav", "aif", "aiff", "caf": type = .audio
-        default: throw ToolError("inspect_media.skill: \(url.pathExtension) files aren't video, image, or audio.")
+        let url = resolved.url
+        guard let type = ClipType(fileExtension: url.pathExtension.lowercased()), [.video, .image, .audio].contains(type) else {
+            throw ToolError("inspect_media.skill: \(url.pathExtension) files aren't video, image, or audio; read text with get_skills(id, file).")
         }
         return MediaAsset(id: ref, url: url, type: type, name: url.lastPathComponent, duration: 0)
     }

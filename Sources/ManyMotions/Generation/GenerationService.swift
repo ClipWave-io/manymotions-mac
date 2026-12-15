@@ -628,8 +628,11 @@ final class GenerationService {
             ) {
                 editor.onProjectCheckpointRequired?()
             }
+            if let stems = job.resultStems {
+                Self.nameStemPlaceholders(placeholders, stems: stems, editor: editor)
+            }
             await finalizeSuccess(
-                urlStrings: job.resultUrls ?? [],
+                urlStrings: Self.resultURLs(of: job),
                 placeholders: placeholders,
                 editor: editor,
                 onComplete: onComplete,
@@ -661,6 +664,22 @@ final class GenerationService {
                 editor.onProjectCheckpointRequired?()
             }
             return false
+        }
+    }
+
+    /// Result URLs in output order; stem jobs list their stems in the same order as resultUrls.
+    nonisolated static func resultURLs(of job: BackendGenerationJob) -> [String] {
+        if let urls = job.resultUrls, !urls.isEmpty { return urls }
+        return job.resultStems?.map(\.url) ?? []
+    }
+
+    /// Names each stem placeholder after its role ("Interview: voice").
+    static func nameStemPlaceholders(_ placeholders: [MediaAsset], stems: [BackendGenerationJob.Stem], editor: EditorViewModel) {
+        for (index, placeholder) in placeholders.enumerated() {
+            let outputIndex = placeholder.generationInput?.outputIndex ?? index
+            guard stems.indices.contains(outputIndex) else { continue }
+            let base = placeholder.name.components(separatedBy: ": ").first ?? placeholder.name
+            editor.renameMediaAsset(id: placeholder.id, name: "\(base): \(stems[outputIndex].role)")
         }
     }
 

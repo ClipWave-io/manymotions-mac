@@ -207,6 +207,8 @@ final class EditorViewModel {
     /// Viewer interaction for picking a subject or painting a mask.
     var maskInteraction: MaskInteraction?
     let magicMasks = MagicMaskStore()
+    /// Cloud mask versions requested in this session; only these may start a (paid) cloud job.
+    @ObservationIgnored var cloudMaskRequests: Set<String> = []
     /// Two-up in/out frames shown in the viewer while a slip drag is active.
     var slipPreview: SlipPreviewState?
     var captionPreviewConfiguration: CaptionPreviewConfiguration?

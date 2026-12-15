@@ -88,6 +88,7 @@ struct AudioModelConfig: Identifiable, Sendable {
     }
     var voices: [String]? { caps.voices }
     var defaultVoice: String? { caps.defaultVoice }
+    var supportsVoiceSearch: Bool { caps.supportsVoiceSearch ?? (voices?.isEmpty == false) }
     var supportsLyrics: Bool { caps.supportsLyrics }
     var supportsInstrumental: Bool { caps.supportsInstrumental }
     var supportsStyleInstructions: Bool { caps.supportsStyleInstructions }
@@ -162,7 +163,8 @@ struct AudioModelConfig: Identifiable, Sendable {
         if inputs.contains(.text), promptLen < minPromptLength {
             return "\(displayName) requires prompt ≥ \(minPromptLength) characters (got \(promptLen))."
         }
-        if let allowed = voices, let v = params.voice, !v.isEmpty, !allowed.contains(v) {
+        // A server-declared voice library accepts ids beyond the standard list (found with search_voices).
+        if caps.supportsVoiceSearch != true, let allowed = voices, let v = params.voice, !v.isEmpty, !allowed.contains(v) {
             let shown = Array(allowed.prefix(6)) + (allowed.count > 6 ? ["…"] : [])
             return unsupportedValue(model: displayName, field: "voice", value: v, allowed: shown)
         }

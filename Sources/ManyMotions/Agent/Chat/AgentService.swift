@@ -123,6 +123,15 @@ final class AgentService {
 
     var draft: String = ""
     var mentions: [AgentMention] = []
+    /// Template picked from the `/` menu or the gallery; sent with the next message, then cleared.
+    var attachedTemplate: TemplateEntry?
+
+    /// Runs the agent with a template: attaches it and sends the request (or a default one).
+    func applyTemplate(_ entry: TemplateEntry, request: String? = nil) {
+        attachedTemplate = entry
+        let text = request?.trimmingCharacters(in: .whitespacesAndNewlines)
+        send(text: (text?.isEmpty == false ? text! : L10n.string("Make this video with the \(entry.title) template.")), mentions: mentions)
+    }
     private static let clipMentionLabelMaxLength = 24
 
     func attachMention(for asset: MediaAsset) {
@@ -348,9 +357,13 @@ final class AgentService {
             return
         }
         let referencedMentions = AgentMentionContext.referencedMentions(mentions, in: trimmed)
-        let contextHint = referencedMentions.isEmpty
+        let mentionHint = referencedMentions.isEmpty
             ? nil
             : AgentMentionContext.hint(referencedMentions, editor: editor)
+        let templateHint = attachedTemplate.map(TemplateLibrary.attachmentHint)
+        attachedTemplate = nil
+        let hints = [templateHint, mentionHint].compactMap { $0 }
+        let contextHint = hints.isEmpty ? nil : hints.joined(separator: "\n\n")
         let runSettings = snapshotRunSettings()
         var sessionActivation = Analytics.SessionActivation(
             isActivated: messages.contains { $0.role == .user }
@@ -440,7 +453,7 @@ final class AgentService {
 
             do {
                 let stream = client.stream(
-                    system: AgentInstructions.serverInstructions + AgentInstructions.skillsSection(SkillStore.shared.skillIndex),
+                    system: AgentInstructions.serverInstructions + AgentInstructions.localTemplatesSection(SkillStore.shared.skillIndex),
                     tools: tools,
                     messages: apiMsgs,
                     context: AgentRequestContext(
@@ -660,7 +673,9 @@ final class AgentService {
         for msg in messages {
             if msg.role == .system { continue }
             var content = msg.blocks.map(AgentRequestBlock.content)
-            if msg.role == .user, !msg.mentions.isEmpty {
+            if msg.role == .user, msg.mentions.isEmpty, let hint = msg.contextHint {
+                content.insert(.content(.text(hint)), at: 0)
+            } else if msg.role == .user, !msg.mentions.isEmpty {
                 let inlined = await inlineImageBlocks(for: msg.mentions)
                 var hint = msg.contextHint ?? AgentMentionContext.hint(msg.mentions, editor: editor)
                 if let note = AgentMentionContext.inlineNote(for: inlined) { hint += " " + note }
