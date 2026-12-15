@@ -59,7 +59,7 @@ struct SkillCollectionButton: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L10n.string("\(title), \(count) skills"))
+        .accessibilityLabel(L10n.string("\(title), \(count) templates"))
     }
 }
 
@@ -108,8 +108,8 @@ struct SkillRow: View {
                                     .hoverHighlight(cornerRadius: AppTheme.Radius.sm)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(L10n.string("Delete Skill"))
-                            .help(L10n.string("Delete Skill"))
+                            .accessibilityLabel(L10n.string("Delete Template"))
+                            .help(L10n.string("Delete Template"))
                         }
                     }
                 }

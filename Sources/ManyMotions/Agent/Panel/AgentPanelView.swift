@@ -54,7 +54,7 @@ struct AgentPanelView: View {
     private var canSend: Bool {
         !service.isStreaming &&
         service.canStream &&
-        !service.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        (!service.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || service.attachedTemplate != nil)
     }
 
     var body: some View {
@@ -506,6 +506,12 @@ struct AgentPanelView: View {
 
     private func submit() {
         guard canSend else { return }
+        if let template = service.attachedTemplate {
+            service.applyTemplate(template, request: service.draft)
+            service.draft = ""
+            service.mentions.removeAll()
+            return
+        }
         service.send(text: service.draft, mentions: service.mentions)
         service.draft = ""
         service.mentions.removeAll()

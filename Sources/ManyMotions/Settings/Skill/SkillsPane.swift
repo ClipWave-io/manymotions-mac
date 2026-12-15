@@ -3,19 +3,21 @@ import SwiftUI
 struct SkillsPane: View {
     @Bindable private var store = SkillStore.shared
     @Bindable private var catalog = SkillCatalog.shared
-    @State private var collection: SkillCollection = .installed
+    @State private var collection: SkillCollection = .library
     @State private var query = ""
     @State private var presentedSkill: SkillDetailSheet.Mode?
     @State private var working: Set<String> = []
     @State private var skillPendingDeletion: Skill?
 
     private enum SkillCollection: String {
+        case library = "Library"
         case installed = "Installed"
         case community = "Community"
 
         var title: String {
             switch self {
-            case .installed: L10n.key("Installed")
+            case .library: L10n.key("Library")
+            case .installed: L10n.key("My Templates")
             case .community: L10n.key("Community")
             }
         }
@@ -57,12 +59,12 @@ struct SkillsPane: View {
 
     private var introduction: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
-            Text(L10n.string("Install skills to give the in-app agent specialized workflows."))
+            Text(L10n.string("Templates are recipes the agent follows to build an edit. Pick one from the library, save your own from a finished edit, or install community templates."))
                 .font(.system(size: AppTheme.FontSize.sm))
                 .foregroundStyle(AppTheme.Text.tertiaryColor)
 
             if let url = URL(string: "https://github.com/palmier-io/palmier-skills") {
-                Link(L10n.string("Browse Community Skills ↗"), destination: url)
+                Link(L10n.string("Browse Community Templates ↗"), destination: url)
                     .font(.system(size: AppTheme.FontSize.sm))
                     .foregroundStyle(AppTheme.Accent.link)
                     .pointerStyle(.link)
@@ -73,6 +75,12 @@ struct SkillsPane: View {
     private var controls: some View {
         HStack(spacing: AppTheme.Spacing.smMd) {
             HStack(spacing: AppTheme.Spacing.xxs) {
+                SkillCollectionButton(
+                    title: L10n.string(key: SkillCollection.library.title),
+                    count: TemplateLibrary.bundled.count,
+                    isSelected: collection == .library,
+                    action: { collection = .library }
+                )
                 SkillCollectionButton(
                     title: L10n.string(key: SkillCollection.installed.title),
                     count: store.skills.count,
@@ -101,13 +109,13 @@ struct SkillsPane: View {
                     .hoverHighlight(cornerRadius: AppTheme.Radius.sm)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.string("New skill"))
-            .help(L10n.string("New skill"))
+            .accessibilityLabel(L10n.string("New template"))
+            .help(L10n.string("New template"))
 
             Menu {
-                Button(L10n.string("Open Skills Folder"), systemImage: "folder") { store.openFolder() }
+                Button(L10n.string("Open Templates Folder"), systemImage: "folder") { store.openFolder() }
                 Divider()
-                Button(L10n.string("Refresh Community Skills"), systemImage: "arrow.clockwise") {
+                Button(L10n.string("Refresh Community Templates"), systemImage: "arrow.clockwise") {
                     Task { await store.syncSkills() }
                 }
             } label: {
@@ -121,8 +129,8 @@ struct SkillsPane: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(L10n.string("Skill actions"))
-            .help(L10n.string("Skill actions"))
+            .accessibilityLabel(L10n.string("Template actions"))
+            .help(L10n.string("Template actions"))
         }
     }
 
@@ -133,11 +141,11 @@ struct SkillsPane: View {
                 .foregroundStyle(AppTheme.Text.mutedColor)
                 .accessibilityHidden(true)
 
-            TextField(L10n.string("Search skills"), text: $query)
+            TextField(L10n.string("Search templates"), text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: AppTheme.FontSize.sm))
                 .foregroundStyle(AppTheme.Text.primaryColor)
-                .accessibilityLabel(L10n.string("Search skills"))
+                .accessibilityLabel(L10n.string("Search templates"))
 
             if !query.isEmpty {
                 Button {
@@ -160,6 +168,8 @@ struct SkillsPane: View {
     private var skillList: some View {
         VStack(spacing: AppTheme.Spacing.sm) {
             switch collection {
+            case .library:
+                libraryList
             case .installed:
                 installedList
             case .community:
@@ -169,14 +179,26 @@ struct SkillsPane: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var libraryList: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: AppTheme.Spacing.md)],
+                  alignment: .leading, spacing: AppTheme.Spacing.lg) {
+            ForEach(TemplateLibrary.bundled.filter { $0.matches(query) }) { entry in
+                TemplateCard(entry: entry) { NSWorkspace.shared.open(entry.skillFile) }
+                    .contextMenu {
+                        Button(L10n.string("Show in Finder")) { store.reveal(entry.skillFile) }
+                    }
+            }
+        }
+    }
+
     private var installedList: some View {
         Group {
             if installedSkills.isEmpty, query.isEmpty {
                 SkillEmptyState(
                     systemName: "book.closed",
-                    title: L10n.string("No Installed Skills"),
-                    message: L10n.string("Create a skill or browse the Community collection."),
-                    actionTitle: L10n.string("New Skill"),
+                    title: L10n.string("No Installed Templates"),
+                    message: L10n.string("Create a template or browse the Community collection."),
+                    actionTitle: L10n.string("New Template"),
                     action: createSkill
                 )
             } else if installedSkills.isEmpty {
@@ -206,19 +228,19 @@ struct SkillsPane: View {
             if catalog.isLoading, catalog.entries.isEmpty {
                 HStack(spacing: AppTheme.Spacing.smMd) {
                     ProgressView().controlSize(.small)
-                    Text(L10n.string("Loading community skills…"))
+                    Text(L10n.string("Loading community templates…"))
                         .font(.system(size: AppTheme.FontSize.sm))
                         .foregroundStyle(AppTheme.Text.tertiaryColor)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(AppTheme.Spacing.xlXxl)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(L10n.string("Loading community skills"))
+                .accessibilityLabel(L10n.string("Loading community templates"))
             } else if communityEntries.isEmpty {
                 if query.isEmpty, let error = catalog.lastError {
                     SkillEmptyState(
                         systemName: "exclamationmark.triangle",
-                        title: L10n.string("Community Skills Unavailable"),
+                        title: L10n.string("Community Templates Unavailable"),
                         message: error,
                         actionTitle: L10n.string("Try Again"),
                         action: { Task { await store.syncSkills() } }
@@ -226,7 +248,7 @@ struct SkillsPane: View {
                 } else if query.isEmpty {
                     SkillEmptyState(
                         systemName: "books.vertical",
-                        title: L10n.string("No Community Skills"),
+                        title: L10n.string("No Community Templates"),
                         message: L10n.string("Refresh to check for available skills."),
                         actionTitle: L10n.string("Refresh"),
                         action: { Task { await store.syncSkills() } }
@@ -245,7 +267,7 @@ struct SkillsPane: View {
     private var noMatchesState: some View {
         SkillEmptyState(
             systemName: "magnifyingglass",
-            title: L10n.string("No Matching Skills"),
+            title: L10n.string("No Matching Templates"),
             message: L10n.string("Try another search."),
             actionTitle: L10n.string("Clear Search"),
             action: { query = "" }

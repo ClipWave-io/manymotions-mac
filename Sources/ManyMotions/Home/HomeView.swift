@@ -46,6 +46,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             SampleProjectsStrip()
+            HomeTemplatesSection()
             MyProjectsSection()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

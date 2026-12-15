@@ -24,14 +24,14 @@ private struct SkillDeleteConfirmation: ViewModifier {
             Button(L10n.string("Delete \u{201C}\(skill.name)\u{201D}"), role: .destructive) {
                 onDelete(skill)
             }
-            Button(L10n.string("Keep Skill"), role: .cancel) {}
+            Button(L10n.string("Keep Template"), role: .cancel) {}
         } message: { skill in
             Text(L10n.string("This permanently removes \(skill.displayPath)."))
         }
     }
 
     private var title: String {
-        guard let skill else { return L10n.string("Delete skill?") }
+        guard let skill else { return L10n.string("Delete template?") }
         return L10n.string("Delete \u{201C}\(skill.name)\u{201D}?")
     }
 }

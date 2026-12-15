@@ -8,6 +8,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case models
     case agent
     case skills
+    case assets
     case storage
 
     var id: String { rawValue }
@@ -20,7 +21,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .shortcuts: return L10n.key("Shortcuts")
         case .models: return L10n.key("Models")
         case .agent: return "Agent"
-        case .skills: return L10n.key("Skills")
+        case .skills: return L10n.key("Templates")
+        case .assets: return L10n.key("Assets")
         case .storage: return L10n.key("Storage")
         }
     }
@@ -33,7 +35,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .shortcuts: return "keyboard"
         case .models: return "square.stack.3d.up"
         case .agent: return "paperplane"
-        case .skills: return "book.closed"
+        case .skills: return "square.grid.2x2"
+        case .assets: return "photo.on.rectangle.angled"
         case .storage: return "internaldrive"
         }
     }
@@ -148,6 +151,8 @@ private struct SettingsDetail: View {
                                 AgentPane()
                             case .skills:
                                 EmptyView()
+                            case .assets:
+                                AssetsPane()
                             case .storage:
                                 StoragePane()
                             }

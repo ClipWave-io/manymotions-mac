@@ -41,6 +41,19 @@ struct AgentInputBox<LeadingTools: View>: View {
 
     private var showMentionPicker: Bool { mentionQuery != nil }
 
+    /// Text after a leading "/" while the user is picking a template.
+    private var slashQuery: String? {
+        guard draft.hasPrefix("/"), !draft.contains(where: { $0.isWhitespace || $0.isNewline }) else { return nil }
+        return String(draft.dropFirst())
+    }
+    @State private var highlightedTemplateIndex = 0
+    @State private var dismissedSlashDraft: String?
+    private var showTemplatePicker: Bool { slashQuery != nil && dismissedSlashDraft != draft }
+
+    private var templateCandidates: [TemplateEntry] {
+        Array(TemplateLibrary.all().filter { $0.matches(slashQuery ?? "") }.prefix(60))
+    }
+
     private var mentionCandidates: [MediaAsset] {
         let q = (mentionQuery ?? "").lowercased()
         let typed = mentionTab.clipType.map { t in editor.mediaAssets.filter { $0.type == t } }
@@ -51,7 +64,20 @@ struct AgentInputBox<LeadingTools: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let template = editor.agentService.attachedTemplate {
+                attachedTemplateChip(template)
+            }
             textField
+                .popover(isPresented: Binding(
+                    get: { showTemplatePicker },
+                    set: { if !$0 { dismissedSlashDraft = draft } }
+                ), attachmentAnchor: .point(.topLeading), arrowEdge: .top) {
+                    TemplatePickerPopover(
+                        candidates: templateCandidates,
+                        highlightedIndex: $highlightedTemplateIndex,
+                        onPick: pickTemplate
+                    )
+                }
                 .popover(isPresented: Binding(
                     get: { showMentionPicker },
                     set: { if !$0 { mentionQuery = nil } }
@@ -116,7 +142,7 @@ struct AgentInputBox<LeadingTools: View>: View {
                 }
 
             if draft.isEmpty {
-                Text(L10n.string("Ask, or type @ to reference media"))
+                Text(L10n.string("Ask, type @ to reference media, or / for templates"))
                     .font(.body)
                     .foregroundStyle(AppTheme.Text.mutedColor)
                     .padding(.horizontal, AppTheme.Spacing.lgXl)
@@ -179,6 +205,25 @@ struct AgentInputBox<LeadingTools: View>: View {
     }
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        if showTemplatePicker {
+            let candidates = templateCandidates
+            switch press.key {
+            case .upArrow:
+                highlightedTemplateIndex = max(0, highlightedTemplateIndex - 1)
+                return .handled
+            case .downArrow:
+                highlightedTemplateIndex = min(max(candidates.count - 1, 0), highlightedTemplateIndex + 1)
+                return .handled
+            case .return:
+                if candidates.indices.contains(highlightedTemplateIndex) { pickTemplate(candidates[highlightedTemplateIndex]) }
+                return .handled
+            case .escape:
+                dismissedSlashDraft = draft
+                return .handled
+            default:
+                break
+            }
+        }
         if showMentionPicker {
             let isArrow = press.key == .upArrow || press.key == .downArrow
             if press.phase == .repeat && !isArrow { return .handled }
@@ -209,6 +254,35 @@ struct AgentInputBox<LeadingTools: View>: View {
             return .handled
         }
         return .ignored
+    }
+
+    private func pickTemplate(_ entry: TemplateEntry) {
+        editor.agentService.attachedTemplate = entry
+        draft = ""
+        highlightedTemplateIndex = 0
+        focused = true
+    }
+
+    private func attachedTemplateChip(_ entry: TemplateEntry) -> some View {
+        HStack(spacing: AppTheme.Spacing.sm) {
+            TemplatePoster(entry: entry, compact: true)
+                .frame(width: 22, height: 22)
+            Text(L10n.string("Template: \(entry.title)"))
+                .font(.system(size: AppTheme.FontSize.sm, weight: AppTheme.FontWeight.medium))
+                .foregroundStyle(AppTheme.Text.primaryColor)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button {
+                editor.agentService.attachedTemplate = nil
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(AppTheme.Text.mutedColor)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.string("Remove template"))
+        }
+        .padding(.horizontal, AppTheme.Spacing.mdLg)
+        .padding(.top, AppTheme.Spacing.smMd)
     }
 
     private func moveMentionHighlight(by delta: Int, within candidates: [MediaAsset]) {

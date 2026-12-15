@@ -68,7 +68,7 @@ struct SkillDetailSheet: View {
     private var draftName: String {
         let name = SkillFrontmatter.parse(draft).fields["name"]?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let name, !name.isEmpty else { return L10n.string("New skill") }
+        guard let name, !name.isEmpty else { return L10n.string("New template") }
         return name
     }
 
@@ -79,7 +79,7 @@ struct SkillDetailSheet: View {
             } else if let skill {
                 content(skill)
             } else {
-                Text(L10n.string("Skill unavailable."))
+                Text(L10n.string("Template unavailable."))
                     .font(.system(size: AppTheme.FontSize.sm))
                     .foregroundStyle(AppTheme.Text.tertiaryColor)
                     .frame(width: AppTheme.Settings.skillDetailWidth)
@@ -102,13 +102,13 @@ struct SkillDetailSheet: View {
                 close()
             }
         }
-        .alert(L10n.string("Unable to save skill"), isPresented: $showingSaveError) {
+        .alert(L10n.string("Unable to save template"), isPresented: $showingSaveError) {
             Button(L10n.string("Keep Editing"), role: .cancel) { failedExit = nil }
             if failedExit != nil {
                 Button(L10n.string("Discard Changes"), role: .destructive) { discardChanges() }
             }
         } message: {
-            Text(L10n.string("Add nonempty name and description fields to the skill frontmatter."))
+            Text(L10n.string("Add nonempty name and description fields to the template frontmatter."))
         }
     }
 
@@ -263,11 +263,11 @@ struct SkillDetailSheet: View {
     @ViewBuilder
     private func titleView(_ title: String) -> some View {
         if editingTitle {
-            TextField(L10n.string("Skill name"), text: $draftTitle)
+            TextField(L10n.string("Template name"), text: $draftTitle)
                 .textFieldStyle(.plain)
                 .font(.system(size: AppTheme.FontSize.xl, weight: AppTheme.FontWeight.regular))
                 .foregroundStyle(AppTheme.Text.primaryColor)
-                .accessibilityLabel(L10n.string("Skill name"))
+                .accessibilityLabel(L10n.string("Template name"))
                 .focused($titleFocused)
                 .padding(.horizontal, AppTheme.Spacing.sm)
                 .padding(.vertical, AppTheme.Spacing.xs)
@@ -288,21 +288,21 @@ struct SkillDetailSheet: View {
                     .lineLimit(1)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.string("Rename Skill"))
-            .help(L10n.string("Rename Skill"))
+            .accessibilityLabel(L10n.string("Rename Template"))
+            .help(L10n.string("Rename Template"))
         }
     }
 
     private func actionsMenu(_ skill: Skill) -> some View {
         Menu {
-            Button(L10n.string("Rename Skill"), systemImage: "pencil") {
+            Button(L10n.string("Rename Template"), systemImage: "pencil") {
                 beginTitleEditing(skill.name)
             }
             Button(L10n.string("Show in Finder"), systemImage: "folder") {
                 store.reveal(skill.path)
             }
             Divider()
-            Button(L10n.string("Delete Skill"), systemImage: "trash", role: .destructive) {
+            Button(L10n.string("Delete Template"), systemImage: "trash", role: .destructive) {
                 skillPendingDeletion = skill
             }
         } label: {
@@ -316,8 +316,8 @@ struct SkillDetailSheet: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel(L10n.string("More skill actions"))
-        .help(L10n.string("More skill actions"))
+        .accessibilityLabel(L10n.string("More template actions"))
+        .help(L10n.string("More template actions"))
     }
 
     private func toggleEditing(_ skill: Skill) async {
@@ -473,7 +473,7 @@ struct SkillDetailSheet: View {
         TextEditor(text: $draft)
             .font(.system(size: AppTheme.FontSize.sm, design: .monospaced))
             .foregroundStyle(AppTheme.Text.primaryColor)
-            .accessibilityLabel(L10n.string("Skill instructions"))
+            .accessibilityLabel(L10n.string("Template instructions"))
             .scrollContentBackground(.hidden)
             .padding(AppTheme.Spacing.md)
             .background(AppTheme.Background.raisedColor)

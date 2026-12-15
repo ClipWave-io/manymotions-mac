@@ -17,7 +17,7 @@ struct SkillExternalAgentMenu: View {
             }
         }
         .buttonStyle(.capsule(.secondary, fill: AnyShapeStyle(AppTheme.Background.raisedColor)))
-        .help(L10n.string("Add this skill to an external agent"))
+        .help(L10n.string("Add this template to an external agent"))
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: AppTheme.Spacing.zero) {
                 ForEach(SkillExternalAgent.allCases, id: \.self) { agent in
