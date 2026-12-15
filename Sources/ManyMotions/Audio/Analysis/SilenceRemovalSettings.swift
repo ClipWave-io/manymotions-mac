@@ -1,3 +1,19 @@
+/// Which silent spans of a clip may go: before its first speech, after its last, or between words.
+enum SilenceRemovalScope: String, CaseIterable, Sendable {
+    case all, leading, trailing, `internal`
+
+    func includes(_ range: FrameRange, inClipSpanning clip: FrameRange) -> Bool {
+        let leading = range.start <= clip.start
+        let trailing = range.end >= clip.end
+        switch self {
+        case .all: return true
+        case .leading: return leading
+        case .trailing: return trailing
+        case .internal: return !leading && !trailing
+        }
+    }
+}
+
 struct SilenceRemovalSettings: Equatable, Sendable {
     static let minimumPauseRange = 0.25...3.0
     static let speechPaddingRange = 0.0...0.5
@@ -9,6 +25,7 @@ struct SilenceRemovalSettings: Equatable, Sendable {
 
     let minimumPauseSeconds: Double
     let speechPaddingSeconds: Double
+    var scope: SilenceRemovalScope = .all
 
     init?(minimumPauseSeconds: Double, speechPaddingSeconds: Double) {
         guard minimumPauseSeconds.isFinite,

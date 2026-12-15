@@ -42,6 +42,9 @@ final class EditorViewModel {
         }
     }
     @ObservationIgnored var nonAgentTimelineMutationRevision = 0
+    /// Non-zero while an agent call edits a timeline the user isn't looking at.
+    @ObservationIgnored var backgroundTimelineDepth = 0
+    @ObservationIgnored let agentActions = AgentActionLedger()
     var activeTimelineId: String
     var openTimelineIds: [String]
     @ObservationIgnored var liveViewStates: [String: TimelineViewState] = [:]
@@ -542,6 +545,7 @@ final class EditorViewModel {
     var pendingRebuildTask: Task<Void, Never>?
 
     func notifyTimelineChanged(refreshVisuals: Bool = true) {
+        guard backgroundTimelineDepth == 0 else { return }
         selectedTimelineMarkerIds.formIntersection(timeline.markers.map(\.id))
         guard undo.isRegistrationEnabled else { return }
         enhancePendingDenoises()

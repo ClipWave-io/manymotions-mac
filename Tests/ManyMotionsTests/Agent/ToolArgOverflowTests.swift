@@ -65,7 +65,7 @@ struct ToolArgOverflowE2ETests {
             tracks: [Fixtures.videoTrack(clips: [Fixtures.clip(start: 0, duration: 100)])]
         ))
         let result = await h.runRaw("ripple_delete_ranges", args: [
-            "trackIndex": 0,
+            "trackId": h.editor.timeline.tracks[0].id,
             "units": "frames",
             "ranges": [[0.0, 1e300]],
         ])

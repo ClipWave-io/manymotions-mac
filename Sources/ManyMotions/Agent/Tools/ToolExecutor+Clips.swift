@@ -17,10 +17,10 @@ fileprivate struct AddClipsInput: DecodableToolArgs {
 }
 
 fileprivate struct InsertClipsInput: DecodableToolArgs {
-    let trackIndex: Int
+    let trackId: String
     let atFrame: Int
     let entries: [Entry]
-    static let allowedKeys: Set<String> = ["trackIndex", "atFrame", "entries"]
+    static let allowedKeys: Set<String> = ["trackId", "atFrame", "entries"]
 
     struct Entry: DecodableToolArgs {
         let mediaRef: String
@@ -55,9 +55,9 @@ fileprivate struct ManageClipLinksInput: DecodableToolArgs {
 
 fileprivate struct SplitClipsInput: DecodableToolArgs {
     let splits: [Split]?
-    let trackIndex: Int?
+    let trackId: String?
     let frames: [Int]?
-    static let allowedKeys: Set<String> = ["splits", "trackIndex", "frames"]
+    static let allowedKeys: Set<String> = ["splits", "trackId", "frames"]
 
     struct Split: DecodableToolArgs {
         let clipId: String
@@ -120,11 +120,11 @@ fileprivate struct CopyClipSettingsInput: DecodableToolArgs {
 
 fileprivate struct RippleDeleteRangesInput: DecodableToolArgs {
     let clipId: String?
-    let trackIndex: Int?
+    let trackId: String?
     let ranges: [[Double]]
     let units: String?
-    let ignoreSyncLockedTracks: [Int]?
-    static let allowedKeys: Set<String> = ["clipId", "trackIndex", "ranges", "units", "ignoreSyncLockedTracks"]
+    let ignoreSyncLockedTrackIds: [String]?
+    static let allowedKeys: Set<String> = ["clipId", "trackId", "ranges", "units", "ignoreSyncLockedTrackIds"]
 }
 
 fileprivate struct SetKeyframesInput: DecodableToolArgs {
@@ -405,18 +405,16 @@ extension ToolExecutor {
                 }
             }
         }
-        guard editor.timeline.tracks.indices.contains(input.trackIndex) else {
-            throw ToolError("trackIndex \(input.trackIndex) out of range (0..\(editor.timeline.tracks.count - 1))")
-        }
+        let trackIndex = try editor.trackIndex(forAgentTrackId: input.trackId, path: "trackId")
         guard input.atFrame >= 0 else { throw ToolError("atFrame must be >= 0 (got \(input.atFrame))") }
-        let targetType = editor.timeline.tracks[input.trackIndex].type
+        let targetType = editor.timeline.tracks[trackIndex].type
 
         var resolvedAssets: [MediaAsset] = []
         resolvedAssets.reserveCapacity(input.entries.count)
         for (idx, entry) in input.entries.enumerated() {
             let asset = try clipSource(entry.mediaRef, editor: editor, path: "entries[\(idx)]")
             guard asset.type.isCompatible(with: targetType) else {
-                throw ToolError("entries[\(idx)]: asset type \(asset.type.rawValue) is not compatible with \(targetType.rawValue) track at index \(input.trackIndex)")
+                throw ToolError("entries[\(idx)]: asset type \(asset.type.rawValue) is not compatible with \(targetType.rawValue) track at index \(trackIndex)")
             }
             resolvedAssets.append(asset)
         }
@@ -438,10 +436,10 @@ extension ToolExecutor {
                 editor,
                 assets: resolvedAssets.filter { $0.type != .sequence }
             )
-            return editor.rippleInsertClips(specs: specs, trackIndex: input.trackIndex, atFrame: input.atFrame)
+            return editor.rippleInsertClips(specs: specs, trackIndex: trackIndex, atFrame: input.atFrame)
         }
         guard !ids.isEmpty else {
-            throw ToolError("Insert failed on track \(input.trackIndex) at frame \(input.atFrame)")
+            throw ToolError("Insert failed on track \(trackIndex) at frame \(input.atFrame)")
         }
         return mutationResult(editor, since: snapshot, notes: settingsNote.map { [$0] } ?? [])
     }
@@ -1127,9 +1125,9 @@ extension ToolExecutor {
     func splitClips(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
         let input: SplitClipsInput = try decodeToolArgs(args, path: "split_clips")
         let hasSplits = !(input.splits ?? []).isEmpty
-        let hasTrack = input.trackIndex != nil || !(input.frames ?? []).isEmpty
+        let hasTrack = input.trackId != nil || !(input.frames ?? []).isEmpty
         guard hasSplits != hasTrack else {
-            throw ToolError("Provide exactly one of 'splits' (an array of {clipId, atFrame}) or 'trackIndex'+'frames' (project frames to cut on one track).")
+            throw ToolError("Provide exactly one of 'splits' (an array of {clipId, atFrame}) or 'trackId'+'frames' (project frames to cut on one track).")
         }
 
         // Resolve every cut to a (trackIndex, atFrame) pair against the CURRENT timeline
@@ -1152,10 +1150,8 @@ extension ToolExecutor {
                 try addCut(trackIndex: loc.trackIndex, atFrame: s.atFrame, clip: clip)
             }
         } else {
-            guard let trackIndex = input.trackIndex,
-                  trackIndex >= 0, trackIndex < editor.timeline.tracks.count else {
-                throw ToolError("trackIndex is required and must be in 0..\(editor.timeline.tracks.count - 1)")
-            }
+            guard let trackId = input.trackId else { throw ToolError("'frames' requires a trackId.") }
+            let trackIndex = try editor.trackIndex(forAgentTrackId: trackId, path: "trackId")
             guard let frames = input.frames, !frames.isEmpty else {
                 throw ToolError("'frames' must be a non-empty array of project frames")
             }
@@ -1185,8 +1181,8 @@ extension ToolExecutor {
         guard units == "seconds" || units == "frames" else {
             throw ToolError("units must be 'seconds' or 'frames' (got '\(units)')")
         }
-        guard (input.clipId != nil) != (input.trackIndex != nil) else {
-            throw ToolError("Provide exactly one of 'clipId' (cut within a single clip; allows 'seconds') or 'trackIndex' (cut project-frame ranges spanning a whole track in one call).")
+        guard (input.clipId != nil) != (input.trackId != nil) else {
+            throw ToolError("Provide exactly one of 'clipId' (cut within a single clip; allows 'seconds') or 'trackId' (cut project-frame ranges spanning a whole track in one call).")
         }
         let fps = editor.timeline.fps
 
@@ -1222,13 +1218,10 @@ extension ToolExecutor {
             }
             resolvedTrackIndex = loc.trackIndex
         } else {
-            let trackIndex = input.trackIndex!
             guard units == "frames" else {
-                throw ToolError("units 'seconds' requires a clipId for source-media mapping; with trackIndex, ranges are project frames.")
+                throw ToolError("units 'seconds' requires a clipId for source-media mapping; with trackId, ranges are project frames.")
             }
-            guard editor.timeline.tracks.indices.contains(trackIndex) else {
-                throw ToolError("Track index out of range: \(trackIndex)")
-            }
+            let trackIndex = try editor.trackIndex(forAgentTrackId: input.trackId ?? "", path: "trackId")
             for r in input.ranges {
                 let s = clampInt(r[0], min: 0, max: editor.timeline.totalFrames)
                 let e = clampInt(r[1], min: 0, max: editor.timeline.totalFrames)
@@ -1240,7 +1233,9 @@ extension ToolExecutor {
             resolvedTrackIndex = trackIndex
         }
 
-        let ignoreSyncLocked = Set(input.ignoreSyncLockedTracks ?? [])
+        let ignoreSyncLocked = Set(try (input.ignoreSyncLockedTrackIds ?? []).enumerated().map { index, id in
+            try editor.trackIndex(forAgentTrackId: id, path: "ignoreSyncLockedTrackIds[\(index)]")
+        })
         let snapshot = timelineSnapshot(editor)
         let outcome = editor.undo.perform("Ripple Delete (Agent)") {
             editor.rippleDeleteRangesOnTrack(trackIndex: resolvedTrackIndex, ranges: frameRanges, ignoreSyncLockTrackIndices: ignoreSyncLocked)

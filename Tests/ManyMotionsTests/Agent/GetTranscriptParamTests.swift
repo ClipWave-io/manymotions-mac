@@ -20,7 +20,7 @@ struct GetTranscriptParamTests {
         #expect(result.isError == true)
     }
 
-    @Test func resolvesTrackIndexToStableTrackAndClipIds() throws {
+    @Test func resolvesTrackIdToStableTrackAndClipIds() throws {
         let first = Fixtures.clip(id: "first", mediaType: .audio, start: 0, duration: 30)
         let second = Fixtures.clip(id: "second", mediaType: .audio, start: 30, duration: 30)
         let h = ToolHarness(timeline: Fixtures.timeline(tracks: [
@@ -30,7 +30,7 @@ struct GetTranscriptParamTests {
 
         let scope = try h.executor.resolveTranscriptionScope(
             h.editor,
-            ["trackIndex": 1],
+            ["trackId": "second-track"],
             path: "get_transcript"
         )
 
@@ -78,36 +78,36 @@ struct GetTranscriptParamTests {
         #expect(scope.targets(in: h.editor).map(\.id) == ["room"])
     }
 
-    @Test func trackIndexValidationIsSharedByTranscriptAndCaptions() async {
+    @Test func trackIdValidationIsSharedByTranscriptAndCaptions() async {
         let h = ToolHarness(timeline: Fixtures.timeline())
 
-        let transcript = await h.runRaw("get_transcript", args: ["trackIndex": 4])
-        let captions = await h.runRaw("add_captions", args: ["trackIndex": 4])
+        let transcript = await h.runRaw("get_transcript", args: ["trackId": "missing-track"])
+        let captions = await h.runRaw("add_captions", args: ["trackId": "missing-track"])
 
         #expect(transcript.isError)
         #expect(captions.isError)
-        #expect(ToolHarness.textOf(transcript).contains("out of range"))
-        #expect(ToolHarness.textOf(captions).contains("out of range"))
+        #expect(ToolHarness.textOf(transcript).contains("track not found"))
+        #expect(ToolHarness.textOf(captions).contains("track not found"))
     }
 
-    @Test func trackIndexRejectsFractionalNumbers() async {
+    @Test func trackIdRejectsNonStrings() async {
         let clip = Fixtures.clip(id: "voice", mediaType: .audio, start: 0, duration: 30)
         let h = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.audioTrack(clips: [clip])]))
 
-        let result = await h.runRaw("get_transcript", args: ["trackIndex": 0.5])
+        let result = await h.runRaw("get_transcript", args: ["trackId": 0.5])
 
         #expect(result.isError)
-        #expect(ToolHarness.textOf(result).contains("must be an integer"))
+        #expect(ToolHarness.textOf(result).contains("must be a string"))
     }
 
-    @Test func trackIndexAndClipIdAreMutuallyExclusive() async {
+    @Test func trackIdAndClipIdAreMutuallyExclusive() async {
         let clip = Fixtures.clip(id: "voice", mediaType: .audio, start: 0, duration: 30)
         let h = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.audioTrack(clips: [clip])]))
 
-        let result = await h.runRaw("get_transcript", args: ["trackIndex": 0, "clipId": "voice"])
+        let result = await h.runRaw("get_transcript", args: ["trackId": h.editor.timeline.tracks[0].id, "clipId": "voice"])
 
         #expect(result.isError)
-        #expect(ToolHarness.textOf(result).contains("either clipId or trackIndex"))
+        #expect(ToolHarness.textOf(result).contains("either clipId or trackId"))
     }
 
     @Test func videoScopesResolveToLinkedAudioPartners() throws {
@@ -129,7 +129,7 @@ struct GetTranscriptParamTests {
         #expect(clipScope == .clips(ids: ["audio"]))
 
         let trackScope = try h.executor.resolveTranscriptionScope(
-            h.editor, ["trackIndex": 0], path: "get_transcript"
+            h.editor, ["trackId": h.editor.timeline.tracks[0].id], path: "get_transcript"
         )
         #expect(trackScope == .clips(ids: ["audio"]))
     }
@@ -144,7 +144,7 @@ struct GetTranscriptParamTests {
         #expect(byClip.isError)
         #expect(ToolHarness.textOf(byClip).contains("no transcribable audio"))
 
-        let byTrack = await h.runRaw("get_transcript", args: ["trackIndex": 0])
+        let byTrack = await h.runRaw("get_transcript", args: ["trackId": h.editor.timeline.tracks[0].id])
         #expect(byTrack.isError)
         #expect(ToolHarness.textOf(byTrack).contains("no transcribable audio"))
     }
@@ -164,7 +164,7 @@ struct GetTranscriptParamTests {
             Fixtures.audioTrack(id: "voice-track", clips: [clip]),
         ]))
 
-        let selected = await h.runRaw("get_transcript", args: ["trackIndex": 0])
+        let selected = await h.runRaw("get_transcript", args: ["trackId": h.editor.timeline.tracks[0].id])
         #expect(!selected.isError)
         #expect(h.executor.lastTranscriptSession?.scope == .track(id: "voice-track"))
         #expect(h.executor.lastTranscriptSession?.timelineId == h.editor.activeTimelineId)
@@ -175,11 +175,11 @@ struct GetTranscriptParamTests {
         #expect(h.executor.lastTranscriptSession?.timelineId == h.editor.activeTimelineId)
     }
 
-    @Test func transcriptAndCaptionSchemasExposeTrackIndex() throws {
+    @Test func transcriptAndCaptionSchemasExposeTrackId() throws {
         for name in [ToolName.getTranscript, .addCaptions] {
             let tool = try #require(ToolDefinitions.mcpServer.first { $0.name == name })
             let properties = try #require(tool.inputSchema["properties"] as? [String: [String: Any]])
-            #expect(properties["trackIndex"]?["type"] as? String == "integer")
+            #expect(properties["trackId"]?["type"] as? String == "string")
         }
     }
 

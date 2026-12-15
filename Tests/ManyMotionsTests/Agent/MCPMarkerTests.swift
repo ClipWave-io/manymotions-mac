@@ -94,7 +94,7 @@ struct MCPMarkerTests {
         do {
             _ = try await client.connect(transport: transports.client)
             let ripple = try json(try await client.callTool(name: "ripple_delete_ranges", arguments: [
-                "trackIndex": .int(0),
+                "trackId": .string(harness.editor.timeline.tracks[0].id),
                 "ranges": .array([.array([.int(40), .int(50)])]),
             ]))
             #expect(ripple["removedMarkerIds"] as? [String] == ["inside"])

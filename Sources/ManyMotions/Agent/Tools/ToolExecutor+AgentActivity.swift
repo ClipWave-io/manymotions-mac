@@ -6,12 +6,12 @@ private struct AgentLocatedClip: Equatable {
 extension ToolName {
     private static let timelineChangePublishers: Set<ToolName> = [
         .setProjectSettings,
-        .manageHistory,
+        .manageSnapshots,
         .manageTracks,
         .manageClipLinks,
         .addClips, .insertClips, .moveClips, .removeClips,
         .splitClips, .rippleDeleteRanges, .swapClipMedia,
-        .setClipProperties, .copyClipSettings, .setKeyframes, .setSpeedRamp, .applyMotion, .addTransitions,
+        .setClipProperties, .copyClipSettings, .setKeyframes, .editSpeed, .applyMotion, .addTransitions,
         .manageMasks, .subjectFront,
         .applyLayout, .syncClips, .undo,
         .manageMulticam, .changeCam,

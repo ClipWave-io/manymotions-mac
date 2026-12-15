@@ -1106,7 +1106,7 @@ struct ToolExecutorClipTests {
         ])
 
         // Two cuts on one clip via the trackIndex+frames mode → three segments.
-        let result = await h.runRaw("split_clips", args: ["trackIndex": 0, "frames": [30, 60]])
+        let result = await h.runRaw("split_clips", args: ["trackId": h.editor.timeline.tracks[0].id, "frames": [30, 60]])
         #expect(result.isError == false, "\(ToolHarness.textOf(result))")
         let clips = h.editor.timeline.tracks[0].clips.sorted { $0.startFrame < $1.startFrame }
         #expect(clips.count == 3)
@@ -1120,7 +1120,7 @@ struct ToolExecutorClipTests {
         _ = await h.runRaw("add_clips", args: [
             "entries": [["mediaRef": asset.id, "trackIndex": 0, "startFrame": 0, "endFrame": 90]]
         ])
-        let json = try await h.runOK("split_clips", args: ["trackIndex": 0, "frames": [30, 30]]) as? [String: Any]
+        let json = try await h.runOK("split_clips", args: ["trackId": h.editor.timeline.tracks[0].id, "frames": [30, 30]]) as? [String: Any]
         #expect(h.editor.timeline.tracks[0].clips.count == 2)
         // Both halves come back with their resulting frames.
         let frames = (json?["clips"] as? [[String: Any]])?.compactMap { $0["frames"] as? [Int] }
@@ -1132,9 +1132,9 @@ struct ToolExecutorClipTests {
         _ = await h.runRaw("add_clips", args: [
             "entries": [["mediaRef": asset.id, "trackIndex": 0, "startFrame": 0, "endFrame": 90]]
         ])
-        _ = await h.runRaw("split_clips", args: ["trackIndex": 0, "frames": [30]])
+        _ = await h.runRaw("split_clips", args: ["trackId": h.editor.timeline.tracks[0].id, "frames": [30]])
         // Frame 30 is now a seam between two clips — strictly inside neither.
-        let result = await h.runRaw("split_clips", args: ["trackIndex": 0, "frames": [30]])
+        let result = await h.runRaw("split_clips", args: ["trackId": h.editor.timeline.tracks[0].id, "frames": [30]])
         #expect(result.isError)
         #expect(ToolHarness.textOf(result).contains("not strictly inside"))
     }
@@ -1147,7 +1147,7 @@ struct ToolExecutorClipTests {
         let clipId = h.editor.timeline.tracks[0].clips[0].id
 
         let both = await h.runRaw("split_clips", args: [
-            "splits": [["clipId": clipId, "atFrame": 30]], "trackIndex": 0, "frames": [60],
+            "splits": [["clipId": clipId, "atFrame": 30]], "trackId": h.editor.timeline.tracks[0].id, "frames": [60],
         ])
         #expect(both.isError)
 
@@ -1161,7 +1161,7 @@ struct ToolExecutorClipTests {
             "entries": [["mediaRef": asset.id, "trackIndex": 0, "startFrame": 0, "endFrame": 90]]
         ])
         // Empty splits + valid trackIndex/frames must apply the track cuts, not error out.
-        let result = await h.runRaw("split_clips", args: ["splits": [], "trackIndex": 0, "frames": [30]])
+        let result = await h.runRaw("split_clips", args: ["splits": [], "trackId": h.editor.timeline.tracks[0].id, "frames": [30]])
         #expect(result.isError == false, "\(ToolHarness.textOf(result))")
         #expect(h.editor.timeline.tracks[0].clips.count == 2)
     }
@@ -1914,7 +1914,7 @@ struct ToolExecutorClipTests {
         _ = await h.runRaw("add_clips", args: ["entries": entries])
 
         let json = try await h.runOK("insert_clips", args: [
-            "trackIndex": 0, "atFrame": 30,
+            "trackId": h.editor.timeline.tracks[0].id, "atFrame": 30,
             "entries": [["mediaRef": asset.id, "durationFrames": 60]],
         ]) as? [String: Any]
         // The inserted clip is enumerated; the three downstream clips compress to one rule.

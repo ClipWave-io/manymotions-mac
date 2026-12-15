@@ -3,7 +3,7 @@ import Foundation
 extension ToolExecutor {
 
     private static let removeWordsAllowedKeys: Set<String> = ["words", "matches", "cutAggressiveness", "language"]
-    private static let removeSilenceAllowedKeys: Set<String> = ["clipIds", "minimumPauseSeconds", "speechPaddingSeconds"]
+    private static let removeSilenceAllowedKeys: Set<String> = ["clipIds", "minimumPauseSeconds", "speechPaddingSeconds", "scope"]
 
     func removeWords(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
         try validateUnknownKeys(args, allowed: Self.removeWordsAllowedKeys, path: "remove_words")
@@ -140,10 +140,16 @@ extension ToolExecutor {
     }
 
     func removeSilence(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
-        let settings = try Self.parseSilenceRemovalSettings(
+        var settings = try Self.parseSilenceRemovalSettings(
             args,
             defaults: editor.silenceRemovalSettings
         )
+        if let raw = args["scope"] {
+            guard let value = raw as? String, let scope = SilenceRemovalScope(rawValue: value) else {
+                throw ToolError("remove_silence: scope must be one of \(SilenceRemovalScope.allCases.map(\.rawValue).joined(separator: ", ")).")
+            }
+            settings.scope = scope
+        }
         let clipIds: [String]?
         if let rawClipIds = args["clipIds"] {
             guard let values = rawClipIds as? [Any], !values.isEmpty else {
@@ -192,6 +198,7 @@ extension ToolExecutor {
             "removedFrames": result.removedFrames,
             "minimumPauseSeconds": settings.minimumPauseSeconds,
             "speechPaddingSeconds": settings.speechPaddingSeconds,
+            "scope": settings.scope.rawValue,
         ]
         if let clipIds { extra["clipIds"] = clipIds }
         return mutationResult(

@@ -3,7 +3,7 @@ import MCP
 import Testing
 @testable import ManyMotions
 
-@Suite("MCP speed ramps")
+@Suite("MCP edit_speed")
 @MainActor
 struct MCPSpeedRampTests {
     @Test func presetRampsLinkedPartnersRipplesFollowersAndUndoes() async throws {
@@ -20,12 +20,13 @@ struct MCPSpeedRampTests {
         harness.editor.undo.attach(undoManager)
 
         try await MCPTestSession.run(harness) { client in
-            let properties = try await MCPTestSession.schemaProperties(client, tool: "set_speed_ramp")
+            let properties = try await MCPTestSession.schemaProperties(client, tool: "edit_speed")
             let presets = try #require(properties["preset"]?.objectValue?["enum"]?.arrayValue).compactMap(\.stringValue)
             #expect(presets == SpeedRampPreset.allCases.map(\.rawValue))
 
-            let result = try await client.callTool(name: "set_speed_ramp", arguments: [
-                "clipIds": .array([.string("video")]),
+            let result = try await client.callTool(name: "edit_speed", arguments: [
+                "clipId": .string("video"),
+                "action": .string("curve"),
                 "preset": .string("bullet_time"),
             ])
             #expect(result.isError != true)
@@ -52,32 +53,61 @@ struct MCPSpeedRampTests {
         }
     }
 
-    @Test func customPointsValidationFailsWithoutMutation() async throws {
+    @Test func curvePointsValidationFailsWithoutMutation() async throws {
         let clip = Fixtures.clip(id: "v", start: 0, duration: 60)
         let harness = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.videoTrack(clips: [clip])]))
         try await MCPTestSession.run(harness) { client in
-            let bad = try await client.callTool(name: "set_speed_ramp", arguments: [
-                "clipIds": .array([.string("v")]),
-                "points": .array([.array([.double(0), .double(20)]), .array([.double(1), .double(1)])]),
+            for points: Value in [
+                .array([.object(["position": .double(0), "rate": .double(20)]), .object(["position": .double(1), "rate": .double(1)])]),
+                .array([.object(["position": .double(0.1), "rate": .double(1)]), .object(["position": .double(1), "rate": .double(1)])]),
+                .array([.object(["position": .double(0), "rate": .double(1), "rateBefore": .double(2), "rateAfter": .double(1)]), .object(["position": .double(1), "rate": .double(1)])]),
+            ] {
+                let bad = try await client.callTool(name: "edit_speed", arguments: [
+                    "clipId": .string("v"), "action": .string("curve"), "points": points,
+                ])
+                #expect(bad.isError == true)
+            }
+            let mixed = try await client.callTool(name: "edit_speed", arguments: [
+                "clipId": .string("v"), "action": .string("uniform"), "rate": .double(2), "preset": .string("hero"),
             ])
-            #expect(bad.isError == true)
-            let both = try await client.callTool(name: "set_speed_ramp", arguments: [
-                "clipIds": .array([.string("v")]),
-                "preset": .string("hero"),
-                "clear": .bool(true),
-            ])
-            #expect(both.isError == true)
+            #expect(mixed.isError == true)
             #expect(harness.editor.clipFor(id: "v") == clip)
+        }
+    }
 
-            let custom = try await client.callTool(name: "set_speed_ramp", arguments: [
-                "clipIds": .array([.string("v")]),
-                "points": .array([.array([.double(0), .double(0.5)]), .array([.double(1), .double(0.5)])]),
+    @Test func uniformCurveAndResetRetimeTheClip() async throws {
+        let clip = Fixtures.clip(id: "v", start: 0, duration: 60)
+        let harness = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.videoTrack(clips: [clip])]))
+        try await MCPTestSession.run(harness) { client in
+            let uniform = try await client.callTool(name: "edit_speed", arguments: [
+                "clipId": .string("v"), "action": .string("uniform"), "rate": .double(0.5),
             ])
-            #expect(custom.isError != true)
-            let uniform = try #require(harness.editor.clipFor(id: "v"))
-            #expect(uniform.speedRamp == nil)
-            #expect(uniform.speed == 0.5)
-            #expect(uniform.durationFrames == 120)
+            #expect(uniform.isError != true)
+            #expect(harness.editor.clipFor(id: "v")?.speedRamp == nil)
+            #expect(harness.editor.clipFor(id: "v")?.speed == 0.5)
+            #expect(harness.editor.clipFor(id: "v")?.durationFrames == 120)
+
+            let curve = try await client.callTool(name: "edit_speed", arguments: [
+                "clipId": .string("v"), "action": .string("curve"), "points": .array([
+                    .object(["position": .double(0), "rate": .double(2), "curveAfter": .string("ease_in")]),
+                    .object(["position": .double(0.5), "rateBefore": .double(1), "rateAfter": .double(0.25)]),
+                    .object(["position": .double(1), "rate": .double(0.25)]),
+                ]),
+            ])
+            #expect(curve.isError != true, "\(curve.content)")
+            let ramp = try #require(harness.editor.clipFor(id: "v")?.speedRamp)
+            #expect(ramp.points[0].curve == .easeIn)
+            #expect(ramp.points[1].speedBefore == 1)
+            #expect(ramp.points[1].speed == 0.25)
+            #expect(abs(ramp.speed(at: 0.25) - 1.75) < 1e-9)
+
+            let reset = try await client.callTool(name: "edit_speed", arguments: [
+                "clipId": .string("v"), "action": .string("reset"),
+            ])
+            #expect(reset.isError != true)
+            #expect(harness.editor.clipFor(id: "v")?.speedRamp == nil)
+            #expect(harness.editor.clipFor(id: "v")?.speed == 1)
+            #expect(harness.editor.clipFor(id: "v")?.durationFrames == 60)
         }
     }
 
@@ -85,8 +115,10 @@ struct MCPSpeedRampTests {
         let clip = Fixtures.clip(id: "v", start: 0, duration: 60)
         let harness = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.videoTrack(clips: [clip])]))
         try await MCPTestSession.run(harness) { client in
-            let result = try await client.callTool(name: "set_speed_ramp", arguments: [
-                "clipIds": .array([.string("v")]),
+            let result = try await client.callTool(name: "edit_speed", arguments: [
+                "clipId": .string("v"),
+                "action": .string("uniform"),
+                "rate": .double(0.5),
                 "smoothSlowMotion": .bool(true),
             ])
             #expect(result.isError != true)

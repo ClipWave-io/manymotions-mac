@@ -111,4 +111,49 @@ struct SpeedRampTests {
         let decoded = try JSONDecoder().decode(Clip.self, from: JSONEncoder().encode(clip))
         #expect(decoded == clip)
     }
+
+    private var easedSplitRamp: SpeedRamp {
+        get throws {
+            try SpeedRamp(validating: [
+                .init(position: 0, speed: 2, curve: .smooth),
+                .init(position: 0.4, speed: 0.5, speedBefore: 1, curve: .easeOut),
+                .init(position: 1, speed: 3),
+            ])
+        }
+    }
+
+    @Test(arguments: [0.1, 0.4, 0.55, 0.9, 1.0])
+    func easedIntegralMatchesNumericIntegration(position: Double) throws {
+        let ramp = try easedSplitRamp
+        let steps = 20_000
+        var numeric = 0.0
+        for i in 0..<steps {
+            let x = (Double(i) + 0.5) / Double(steps) * position
+            numeric += ramp.speed(at: x) * position / Double(steps)
+        }
+        #expect(abs(ramp.integral(to: position) - numeric) < 1e-4)
+    }
+
+    @Test func splitPointJumpsBetweenItsTwoRates() throws {
+        let ramp = try easedSplitRamp
+        #expect(abs(ramp.speed(at: 0.4 - 1e-9) - 1) < 1e-6)
+        #expect(ramp.speed(at: 0.4) == 1)
+        #expect(abs(ramp.speed(at: 0.4 + 1e-9) - 0.5) < 1e-6)
+    }
+
+    @Test func segmentOfAnEasedCurveKeepsItsSpeedsAndConsumption() throws {
+        let ramp = try easedSplitRamp
+        let part = ramp.segment(from: 0.2, to: 0.7)
+        for u in stride(from: 0.0, through: 1.0, by: 0.05) {
+            #expect(abs(part.speed(at: u) - ramp.speed(at: 0.2 + 0.5 * u)) < 0.08)
+        }
+        let consumed = (ramp.integral(to: 0.7) - ramp.integral(to: 0.2)) / 0.5
+        #expect(abs(part.averageSpeed - consumed) < 0.01)
+    }
+
+    @Test func easedPointsRoundTripThroughCodable() throws {
+        let ramp = try easedSplitRamp
+        let decoded = try JSONDecoder().decode(SpeedRamp.self, from: JSONEncoder().encode(ramp))
+        #expect(decoded == ramp)
+    }
 }

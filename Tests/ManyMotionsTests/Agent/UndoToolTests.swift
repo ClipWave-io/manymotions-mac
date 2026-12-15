@@ -17,9 +17,9 @@ struct UndoToolTests {
     @Test func undoRevertsOnlyTheMostRecentToolCall() async throws {
         let (h, um) = harness()
         _ = um
-        _ = await h.runRaw("split_clips", args: ["trackIndex": 0, "frames": [30]])
+        _ = await h.runRaw("split_clips", args: ["trackId": h.editor.timeline.tracks[0].id, "frames": [30]])
         #expect(h.editor.timeline.tracks[0].clips.count == 2)
-        _ = await h.runRaw("ripple_delete_ranges", args: ["trackIndex": 0, "ranges": [[40, 50]]])
+        _ = await h.runRaw("ripple_delete_ranges", args: ["trackId": h.editor.timeline.tracks[0].id, "ranges": [[40, 50]]])
 
         let result = await h.runRaw("undo")
         #expect(result.isError == false)
@@ -64,7 +64,7 @@ struct UndoToolTests {
         asset.sourceHeight = 720
 
         let result = await h.runRaw("insert_clips", args: [
-            "trackIndex": 0,
+            "trackId": h.editor.timeline.tracks[0].id,
             "atFrame": 0,
             "entries": [["mediaRef": asset.id, "durationFrames": 30]],
         ])
@@ -92,31 +92,29 @@ struct UndoToolTests {
         #expect(h.editor.timeline.tracks[0].clips[0].volume == 1.0)
     }
 
-    @Test func undoUsesSharedHistoryAcrossExecutors() async throws {
+    @Test func undoRefusesWhenAnotherSessionEditedTheTimelineSince() async throws {
         let (h, um) = harness()
+        _ = um
         let other = ToolExecutor(editor: h.editor)
 
         _ = await h.runRaw("set_clip_properties", args: ["clipIds": ["c1"], "volumeDb": -12.0])
-        _ = await other.execute(
-            name: "set_clip_properties",
-            args: ["clipIds": ["c1"], "volumeDb": -6.0]
-        )
+        _ = await other.execute(name: "set_clip_properties", args: ["clipIds": ["c1"], "volumeDb": -6.0])
 
-        #expect(!(await h.runRaw("undo")).isError)
-        #expect(abs(h.editor.timeline.tracks[0].clips[0].volume - VolumeScale.linearFromDb(-12)) < 0.0001)
-        #expect(!(await h.runRaw("undo")).isError)
-        #expect(h.editor.timeline.tracks[0].clips[0].volume == 1.0)
-        _ = um
+        let refused = await h.runRaw("undo")
+        #expect(refused.isError)
+        #expect(ToolHarness.textOf(refused).contains("changed after action"))
+        #expect(abs(h.editor.timeline.tracks[0].clips[0].volume - VolumeScale.linearFromDb(-6)) < 0.0001)
     }
 
-    @Test func nativeUndoConsumesAgentTransaction() async throws {
+    @Test func undoReportsAlreadyUndoneAfterNativeUndo() async throws {
         let (h, um) = harness()
         _ = await h.runRaw("set_clip_properties", args: ["clipIds": ["c1"], "volumeDb": -6.0])
 
         um.undo()
 
         #expect(h.editor.timeline.tracks[0].clips[0].volume == 1.0)
-        #expect(await h.runRaw("undo").isError)
+        let result = try await h.runOK("undo") as? [String: Any]
+        #expect(result?["status"] as? String == "alreadyUndone")
     }
 
     @Test func reportsNothingToUndoAfterRead() async throws {
@@ -126,52 +124,78 @@ struct UndoToolTests {
         #expect(await h.runRaw("undo").isError == true)
     }
 
-    @Test func undoRevertsLatestUserEdit() async throws {
+    @Test func undoNeverRevertsTheUsersEdit() async throws {
         let (h, um) = harness()
         _ = um
         _ = await h.runRaw("ripple_delete_ranges", args: ["clipId": "c1", "ranges": [[40, 50]]])
-        let beforeUserEdit = h.editor.timeline
         h.editor.withTimelineSwap(actionName: "Trim Clip") {
             h.editor.timeline.tracks[0].clips[0].durationFrames = 20
         }
+        let afterUserEdit = h.editor.timeline
         let result = await h.runRaw("undo")
-        #expect(result.isError == false)
-        #expect(h.editor.timeline == beforeUserEdit)
+        #expect(result.isError)
+        #expect(h.editor.timeline == afterUserEdit)
     }
 
-    @Test func MCPReceiptDoesNotExposeLocalizedUndoName() async throws {
+    @Test func undoByActionIdRevertsAnOlderEditOnAnUntouchedTimeline() async throws {
         let (h, um) = harness()
         _ = um
-        let localizedActionName = "Déplacer le clip vers une nouvelle piste"
-        h.editor.withTimelineSwap(actionName: localizedActionName) {
-            h.editor.timeline.tracks[0].clips[0].durationFrames = 20
-        }
+        let original = h.editor.timeline
+        let other = try #require(h.editor.duplicateTimeline(original.id, activate: false))
+        let otherClip = try #require(h.editor.timeline(for: other)?.tracks[0].clips[0].id)
+        let first = try await h.runOK("set_clip_properties", args: ["clipIds": ["c1"], "volumeDb": -6.0]) as? [String: Any]
+        let actionId = try #require(first?["actionId"] as? String)
+        _ = try await h.runOK("set_clip_properties", args: ["timelineId": other, "clipIds": [otherClip], "volumeDb": -3.0])
 
-        let server = Server(
-            name: "undo-localization-test",
-            version: "1.0.0",
-            capabilities: .init(tools: .init(listChanged: false))
-        )
-        await MCPService.registerTools(on: server, executor: ToolExecutor(editor: h.editor))
-        let transports = await InMemoryTransport.createConnectedPair()
-        let client = Client(name: "undo-localization-test", version: "1.0.0")
+        let undone = try await h.runOK("undo", args: ["actionId": actionId]) as? [String: Any]
+        #expect(undone?["status"] as? String == "undone")
+        #expect(h.editor.timeline(for: original.id) == original)
+        #expect(h.editor.timeline(for: other)?.tracks[0].clips[0].volume != 1.0)
+        let revertId = try #require(undone?["actionId"] as? String)
 
-        try await server.start(transport: transports.server)
-        do {
-            _ = try await client.connect(transport: transports.client)
-            let result = try await client.callTool(name: "undo")
-            let message = try text(result.content)
-            #expect(result.isError != true)
-            #expect(message.hasPrefix("Undid the latest action."))
-            #expect(!message.contains(localizedActionName))
-            #expect(h.editor.timeline.tracks[0].clips[0].durationFrames == 100)
-        } catch {
-            await server.stop()
-            await client.disconnect()
-            throw error
-        }
-        await server.stop()
-        await client.disconnect()
+        let again = try await h.runOK("undo", args: ["actionId": actionId]) as? [String: Any]
+        #expect(again?["status"] as? String == "alreadyUndone")
+        _ = try await h.runOK("undo", args: ["actionId": revertId])
+        #expect(abs(h.editor.timeline.tracks[0].clips[0].volume - VolumeScale.linearFromDb(-6)) < 0.0001)
+    }
+
+    @Test func backgroundTimelineEditKeepsTheUsersTab() async throws {
+        let (h, um) = harness()
+        _ = um
+        let visible = h.editor.activeTimelineId
+        let background = try #require(h.editor.duplicateTimeline(visible, activate: false))
+        let clipId = try #require(h.editor.timeline(for: background)?.tracks[0].clips[0].id)
+
+        let result = try await h.runOK("set_clip_properties", args: [
+            "timelineId": background, "clipIds": [clipId], "volumeDb": -6.0,
+        ]) as? [String: Any]
+
+        #expect(h.editor.activeTimelineId == visible)
+        #expect(h.editor.timeline.tracks[0].clips[0].volume == 1.0)
+        #expect(h.editor.timeline(for: background)?.tracks[0].clips[0].volume != 1.0)
+        let actionId = try #require(result?["actionId"] as? String)
+        _ = try await h.runOK("undo", args: ["actionId": actionId])
+        #expect(h.editor.timeline(for: background)?.tracks[0].clips[0].volume == 1.0)
+        #expect(h.editor.activeTimelineId == visible)
+    }
+
+    @Test func clipsOfAnotherTimelineAreNotFound() async throws {
+        let (h, um) = harness()
+        _ = um
+        let background = h.editor.createTimeline(activate: false)
+        let result = await h.runRaw("set_clip_properties", args: [
+            "timelineId": background, "clipIds": ["c1"], "volumeDb": -6.0,
+        ])
+        #expect(result.isError)
+        #expect(h.editor.timeline.tracks[0].clips[0].volume == 1.0)
+    }
+
+    @Test func inAppChatRejectsAnotherProjectId() async {
+        let (h, um) = harness()
+        _ = um
+        let result = await h.runRaw("get_timeline", args: ["projectId": UUID().uuidString])
+        #expect(result.isError)
+        #expect(ToolHarness.textOf(result).contains("own project"))
     }
 
     private func text(_ content: [Tool.Content]) throws -> String {

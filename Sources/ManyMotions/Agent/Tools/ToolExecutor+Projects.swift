@@ -20,8 +20,10 @@ extension ToolExecutor {
             case "open":   return try await openProject(actionArgs)
             case "create": return try await createProject(actionArgs)
             case "close":  return try await closeProject(actionArgs)
+            case "show":   return try await showProject(actionArgs)
+            case "rename": return try await renameProject(actionArgs)
             default:
-                throw ToolError("Unknown project action '\(action)'. Use one of: list, open, create, close.")
+                throw ToolError("Unknown project action '\(action)'. Use one of: list, open, show, create, rename, close.")
             }
         } catch let err as ToolError {
             return .error(err.message)
@@ -78,6 +80,57 @@ extension ToolExecutor {
         notifyNowEditing(doc)
         let result = ToolResult.ok(Self.jsonString(projectSnapshot(doc, status: "active")) ?? "{}")
         return await shorteningIds(in: result, editor: doc.editorViewModel)
+    }
+
+    /// Brings the project's window forward without activating the app; opens it first when closed.
+    private func showProject(_ args: [String: Any]) async throws -> ToolResult {
+        let actionPath = "manage_project action='show'"
+        try validateUnknownKeys(args, allowed: ["name", "id", "path"], path: actionPath)
+        guard let selector = try projectSelector(args, path: actionPath) else {
+            throw ToolError("\(actionPath) needs a name, an id from action='list', or a path.")
+        }
+        let url = try resolveProjectURL(selector)
+        let doc = try await AppState.shared.openProjectAsync(at: url)
+        AppState.shared.showEditor(for: doc)
+        doc.windowControllers.forEach { $0.window?.orderFront(nil) }
+        if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+        let result = ToolResult.ok(Self.jsonString(projectSnapshot(doc, status: "shown")) ?? "{}")
+        return await shorteningIds(in: result, editor: doc.editorViewModel)
+    }
+
+    /// Renames the project package in its folder. The project keeps its id; not undoable.
+    private func renameProject(_ args: [String: Any]) async throws -> ToolResult {
+        let actionPath = "manage_project action='rename'"
+        try validateUnknownKeys(args, allowed: ["id", "name"], path: actionPath)
+        guard let rawId = args.string("id"), let id = UUID(uuidString: rawId) else {
+            throw ToolError("\(actionPath) requires the project 'id' from action='list'.")
+        }
+        guard let newName = args.string("name") else {
+            throw ToolError("\(actionPath) requires the new 'name'.")
+        }
+        let url = try resolveProjectURL(.id(id))
+        let previousName = url.deletingPathExtension().lastPathComponent
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed == previousName {
+            return .ok(Self.jsonString(["status": "unchanged", "id": id.uuidString, "name": previousName, "path": url.path]) ?? "{}")
+        }
+        let newURL: URL
+        do {
+            newURL = try await ProjectPackageRenamer.rename(
+                projectAt: url,
+                to: trimmed,
+                openDocument: AppState.shared.openProjects.first { $0.fileURL?.standardizedFileURL == url.standardizedFileURL }
+            )
+        } catch {
+            throw ToolError("\(actionPath): \(error.localizedDescription)")
+        }
+        return .ok(Self.jsonString([
+            "status": "renamed",
+            "id": id.uuidString,
+            "name": newURL.deletingPathExtension().lastPathComponent,
+            "previousName": previousName,
+            "path": newURL.path,
+        ]) ?? "{}")
     }
 
     private func createProject(_ args: [String: Any]) async throws -> ToolResult {

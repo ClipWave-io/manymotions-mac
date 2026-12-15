@@ -137,9 +137,10 @@ extension EditorViewModel {
         settings: SilenceRemovalSettings? = nil
     ) -> [FrameRange] {
         let effectiveSettings = settings ?? silenceRemovalSettings
+        let span = FrameRange(start: clip.startFrame, end: clip.endFrame)
         return deadAirSourceRanges(for: clip, settings: effectiveSettings).compactMap {
             timelineRange(clip: clip, sourceStart: $0.lowerBound, sourceEnd: $0.upperBound)
-        }
+        }.filter { effectiveSettings.scope.includes($0, inClipSpanning: span) }
     }
 
     /// Dead-air ranges grouped by track; each track ripples its own spans.

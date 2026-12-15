@@ -4,7 +4,7 @@ import Foundation
 extension ToolExecutor {
     private static let addCaptionsAllowedKeys: Set<String> = Set([
         "style", "transform", "censorProfanity", "language", "animation", "highlightColor", "maxWords",
-        "maxCharacters", "trackIndex", "maximumGapSeconds", "subtitleMediaRef", "stylePreset",
+        "maxCharacters", "trackId", "maximumGapSeconds", "subtitleMediaRef", "stylePreset",
     ])
 
     func addCaptions(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {

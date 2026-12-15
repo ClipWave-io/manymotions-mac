@@ -1,15 +1,56 @@
 import Foundation
 
-/// Speed curve across a clip: points at normalized clip positions, speed varies linearly between them.
-/// The curve stretches with the clip; `Clip.speed` always equals its average speed.
+/// Speed curve across a clip: points at normalized clip positions; each segment eases from one point's
+/// outgoing speed to the next point's incoming speed. The curve stretches with the clip; `Clip.speed`
+/// always equals its average speed.
 struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
+    enum Curve: String, Codable, Sendable, CaseIterable {
+        case linear, smooth
+        case easeIn = "ease_in"
+        case easeOut = "ease_out"
+
+        /// Shape of a segment's speed change, 0…1 over 0…1.
+        func value(_ u: Double) -> Double {
+            switch self {
+            case .linear: u
+            case .smooth: u * u * (3 - 2 * u)
+            case .easeIn: u * u
+            case .easeOut: u * (2 - u)
+            }
+        }
+
+        /// ∫₀ᵘ value.
+        func area(_ u: Double) -> Double {
+            switch self {
+            case .linear: u * u / 2
+            case .smooth: u * u * u - u * u * u * u / 2
+            case .easeIn: u * u * u / 3
+            case .easeOut: u * u - u * u * u / 3
+            }
+        }
+    }
+
     struct Point: Codable, Sendable, Equatable, Hashable {
         var position: Double
+        /// Speed leaving this point; also its incoming speed unless `speedBefore` splits it.
         var speed: Double
+        /// Incoming speed for an abrupt change at this point.
+        var speedBefore: Double?
+        /// Interpolation to the next point; nil is linear.
+        var curve: Curve?
+
+        init(position: Double, speed: Double, speedBefore: Double? = nil, curve: Curve? = nil) {
+            self.position = position
+            self.speed = speed
+            self.speedBefore = speedBefore
+            self.curve = curve
+        }
+
+        var incomingSpeed: Double { speedBefore ?? speed }
     }
 
     static let speedRange = 0.1...10.0
-    static let maximumPoints = 16
+    static let maximumPoints = 64
 
     private(set) var points: [Point]
 
@@ -40,8 +81,10 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
             guard point.position.isFinite, (0...1).contains(point.position) else {
                 throw .positionOutOfRange(point.position)
             }
-            guard point.speed.isFinite, Self.speedRange.contains(point.speed) else {
-                throw .speedOutOfRange(point.speed)
+            for speed in [point.speed, point.speedBefore].compactMap(\.self) {
+                guard speed.isFinite, Self.speedRange.contains(speed) else {
+                    throw .speedOutOfRange(speed)
+                }
             }
         }
         var sorted = input.sorted { $0.position < $1.position }
@@ -49,10 +92,19 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
             throw .duplicatePosition(a.position)
         }
         if let first = sorted.first, first.position > 0 {
-            sorted.insert(Point(position: 0, speed: first.speed), at: 0)
+            sorted.insert(Point(position: 0, speed: first.incomingSpeed), at: 0)
         }
         if let last = sorted.last, last.position < 1 {
             sorted.append(Point(position: 1, speed: last.speed))
+        }
+        sorted[0].speedBefore = nil
+        sorted[sorted.count - 1].curve = nil
+        if sorted[sorted.count - 1].speedBefore != nil {
+            sorted[sorted.count - 1].speed = sorted[sorted.count - 1].incomingSpeed
+            sorted[sorted.count - 1].speedBefore = nil
+        }
+        for index in sorted.indices where sorted[index].speedBefore == sorted[index].speed {
+            sorted[index].speedBefore = nil
         }
         guard sorted.count <= Self.maximumPoints else { throw .tooManyPoints }
         points = sorted
@@ -69,13 +121,18 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
 
     private enum CodingKeys: String, CodingKey { case points }
 
-    var isUniform: Bool {
-        guard let first = points.first?.speed else { return true }
-        return points.allSatisfy { abs($0.speed - first) < 1e-9 }
+    static func uniform(_ speed: Double) throws(ValidationError) -> SpeedRamp {
+        try SpeedRamp(validating: [Point(position: 0, speed: speed), Point(position: 1, speed: speed)])
     }
 
-    var minimumSpeed: Double { points.map(\.speed).min() ?? 1 }
-    var maximumSpeed: Double { points.map(\.speed).max() ?? 1 }
+    var isUniform: Bool {
+        guard let first = points.first?.speed else { return true }
+        return points.allSatisfy { abs($0.speed - first) < 1e-9 && abs($0.incomingSpeed - first) < 1e-9 }
+    }
+
+    private var allSpeeds: [Double] { points.flatMap { [$0.speed, $0.incomingSpeed] } }
+    var minimumSpeed: Double { allSpeeds.min() ?? 1 }
+    var maximumSpeed: Double { allSpeeds.max() ?? 1 }
 
     /// Mean speed over the clip; the clip's source span is `duration × averageSpeed`.
     var averageSpeed: Double { integral(to: 1) }
@@ -86,8 +143,9 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
         guard index > 0 else { return points[0].speed }
         let a = points[index - 1], b = points[index]
         let span = b.position - a.position
-        guard span > 0 else { return b.speed }
-        return a.speed + (b.speed - a.speed) * (x - a.position) / span
+        guard span > 0 else { return b.incomingSpeed }
+        let shape = (a.curve ?? .linear).value((x - a.position) / span)
+        return a.speed + (b.incomingSpeed - a.speed) * shape
     }
 
     /// ∫₀ˣ speed — source progress, in clip durations, at normalized timeline position `x`.
@@ -99,8 +157,8 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
             let end = min(x, b.position)
             let span = b.position - a.position
             guard span > 0 else { continue }
-            let speedAtEnd = a.speed + (b.speed - a.speed) * (end - a.position) / span
-            total += (a.speed + speedAtEnd) / 2 * (end - a.position)
+            let u = (end - a.position) / span
+            total += span * (a.speed * u + (b.incomingSpeed - a.speed) * (a.curve ?? .linear).area(u))
         }
         return total
     }
@@ -121,8 +179,11 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
 
     func scaled(by factor: Double) -> SpeedRamp {
         guard factor.isFinite, factor > 0 else { return self }
+        func clamp(_ speed: Double) -> Double {
+            min(Self.speedRange.upperBound, max(Self.speedRange.lowerBound, speed * factor))
+        }
         return SpeedRamp(trusted: points.map {
-            Point(position: $0.position, speed: min(Self.speedRange.upperBound, max(Self.speedRange.lowerBound, $0.speed * factor)))
+            Point(position: $0.position, speed: clamp($0.speed), speedBefore: $0.speedBefore.map(clamp), curve: $0.curve)
         })
     }
 
@@ -135,11 +196,37 @@ struct SpeedRamp: Codable, Sendable, Equatable, Hashable {
             let s = speed(at: lower)
             return SpeedRamp(trusted: [Point(position: 0, speed: s), Point(position: 1, speed: s)])
         }
-        var result = [Point(position: 0, speed: speed(at: lower))]
-        for point in points where point.position > lower && point.position < upper {
-            result.append(Point(position: (point.position - lower) / span, speed: point.speed))
+        // A cut through an eased segment can't keep its curve shape, so that part is sampled linearly.
+        let samplesPerPartialCurve = 6
+        var result: [Point] = []
+        var incoming = speed(at: lower)
+        for (a, b) in zip(points, points.dropFirst()) {
+            let from = max(a.position, lower)
+            let to = min(b.position, upper)
+            guard to > from else { continue }
+            let length = b.position - a.position
+            func value(_ x: Double) -> Double {
+                a.speed + (b.incomingSpeed - a.speed) * (a.curve ?? .linear).value((x - a.position) / length)
+            }
+            let whole = from == a.position && to == b.position
+            let curve = a.curve ?? .linear
+            let cuts = whole || curve == .linear ? [from] : (0..<samplesPerPartialCurve).map {
+                from + (to - from) * Double($0) / Double(samplesPerPartialCurve)
+            }
+            for x in cuts {
+                let outgoing = x == a.position ? a.speed : value(x)
+                let arriving = x == a.position ? incoming : outgoing
+                result.append(Point(
+                    position: (x - lower) / span,
+                    speed: outgoing,
+                    speedBefore: abs(arriving - outgoing) > 1e-9 ? arriving : nil,
+                    curve: whole ? a.curve : nil
+                ))
+            }
+            incoming = to == b.position ? b.incomingSpeed : value(to)
         }
-        result.append(Point(position: 1, speed: speed(at: upper)))
+        result[0].speedBefore = nil
+        result.append(Point(position: 1, speed: incoming))
         return SpeedRamp(trusted: result)
     }
 }
@@ -217,7 +304,7 @@ extension Clip {
             let start = Int((a.position * duration).rounded())
             let end = Int((b.position * duration).rounded())
             cuts.insert(min(durationFrames, max(0, start)))
-            guard abs(a.speed - b.speed) > 1e-9 else { continue }
+            guard abs(a.speed - b.incomingSpeed) > 1e-9 else { continue }
             var frame = start + step
             while frame < end {
                 cuts.insert(frame)

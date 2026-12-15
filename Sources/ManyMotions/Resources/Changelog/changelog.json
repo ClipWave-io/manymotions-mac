@@ -27,7 +27,12 @@
             "Magic Mask: click a person or object in the viewer (hover shows what you will get) and it is masked on this Mac and tracked forward, backward, or both, with progress in the toolbar. Refine with Brush and Erase; strokes follow the subject.",
             "Ellipse, rectangle, and linear masks with feather, expansion, invert, and shape keyframes. Grade or blur only inside (or outside) any mask.",
             "Subject to Front puts titles behind a person, and Remove Background keeps only the subject. Export ProRes 4444 or HEVC with Alpha for transparent video.",
-            "Text animations Fade In, Punch In, Slide In, Line Fade, Line Rise, Line Blur, and Word Pop, and animated layout entrances (push, slide, overlay)."
+            "Text animations Fade In, Punch In, Slide In, Line Fade, Line Rise, Line Blur, and Word Pop, and animated layout entrances (push, slide, overlay).",
+            "Agents can work on any open project and timeline: every tool takes projectId and timelineId, and edits to a background timeline land without switching your tab.",
+            "Agent undo by action: each edit's receipt carries an actionId, and an agent can revert exactly its own edit later as long as nothing else changed that timeline. It never reverts your edits.",
+            "Speed curves gain ease-in, ease-out, and smooth segments and abrupt rate changes at a point; the Agent's edit_speed tool sets uniform speed, curves, or resets.",
+            "Named snapshots record who saved them; an agent's restore is refused when you edited the timeline after the snapshot.",
+            "Remove Silence can be limited to leading, trailing, or internal pauses."
           ]
         }
       ]

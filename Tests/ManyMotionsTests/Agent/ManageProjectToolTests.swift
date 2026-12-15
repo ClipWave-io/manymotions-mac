@@ -20,7 +20,7 @@ struct ManageProjectToolTests {
         let action = try #require(properties["action"])
         let actions = try #require(action["enum"] as? [String])
         let aspectRatio = try #require(properties["aspectRatio"])
-        #expect(actions == ["list", "open", "create", "close"])
+        #expect(actions == ["list", "open", "show", "create", "rename", "close"])
         #expect(!actions.contains("delete"))
         #expect(aspectRatio["type"] as? String == "string")
         #expect(aspectRatio["enum"] == nil)

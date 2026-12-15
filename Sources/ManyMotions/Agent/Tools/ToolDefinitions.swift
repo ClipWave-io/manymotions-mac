@@ -11,7 +11,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case createTimeline = "create_timeline"
     case setActiveTimeline = "set_active_timeline"
     case manageMarkers = "manage_markers"
-    case manageHistory = "manage_history"
+    case manageSnapshots = "manage_snapshots"
     case setProjectSettings = "set_project_settings"
     case exportProject = "export_project"
     case manageExports = "manage_exports"
@@ -37,7 +37,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case setClipProperties = "set_clip_properties"
     case copyClipSettings = "copy_clip_settings"
     case setKeyframes = "set_keyframes"
-    case setSpeedRamp = "set_speed_ramp"
+    case editSpeed = "edit_speed"
     case applyMotion = "apply_motion"
     case addTransitions = "add_transitions"
     case manageMasks = "manage_masks"
@@ -149,14 +149,14 @@ enum ToolDefinitions {
             )
         ),
         AgentTool(
-            name: .manageHistory,
-            description: "Timeline History: every committed edit of a timeline is snapshotted automatically, and named snapshots mark checkpoints. action=list returns the snapshots of the active timeline (or timelineId), newest first, each with snapshotId, name (named) or edit (the action that produced it), createdAt, totalFrames, and clipCount. action=create saves the active timeline's current state under a name (1–80 characters) — do this before a risky multi-step restructure so the user can go back. action=restore replaces the snapshot's timeline with that state as one undoable edit (a deleted timeline comes back as a new tab) and switches to it; re-read get_timeline afterwards because clip ids revert to the snapshot's. action=delete removes a named snapshot (automatic ones age out on their own). History is saved with the project.",
+            name: .manageSnapshots,
+            description: "Save, list, restore, or delete named snapshots of one timeline. A snapshot is a full copy of the timeline kept in the project file across sessions and shown to the user in the Timeline History popover, next to the automatic history recorded after each edit. Save one before a risky multi-step revision: if the attempt goes wrong, one restore rolls the whole timeline back, where undo reverts one call at a time and refuses once other work touched the timeline.\n\nRestore is a single undoable edit that returns its own actionId and never switches the user's tab; it keeps the timeline's id, but clip and track ids may change, so re-read get_timeline afterwards. Restore is refused when the user or another agent session edited the timeline after the snapshot was saved, naming who; ask the user before discarding their work. It reports alreadyRestored when the timeline already matches, and warns when the snapshot uses media that has since been removed (those clips come back offline). Delete only removes named snapshots you saved. Save and delete are not undoable. List returns the timeline's snapshots newest first — snapshotId, name (or the edit for automatic ones), author, createdAt — and restore accepts either kind.",
             inputSchema: objectSchema(
                 properties: [
-                    "action": ["type": "string", "enum": ["list", "create", "restore", "delete"]],
-                    "name": ["type": "string", "description": "create only. Snapshot name."],
-                    "snapshotId": ["type": "string", "description": "restore/delete. From action=list."],
-                    "timelineId": ["type": "string", "description": "list only. Defaults to the active timeline."],
+                    "action": ["type": "string", "enum": ["save", "list", "restore", "delete"]],
+                    "name": ["type": "string", "maxLength": TimelineHistorySnapshot.maximumNameLength, "description": "Required for save. A short single-line name describing the version, e.g. 'Before color pass'."],
+                    "snapshotId": ["type": "string", "description": "Required for restore and delete. From save or list."],
+                    "timelineId": ["type": "string", "description": "Timeline id from get_media. Omit for the timeline open in the editor."],
                 ],
                 required: ["action"]
             )
@@ -366,7 +366,7 @@ enum ToolDefinitions {
             description: "Inserts one or more media assets at a single point and RIPPLES: every clip at or after atFrame is pushed right to open a gap, so nothing is overwritten. This is the non-destructive counterpart to add_clips (which clears the landing region, trimming/splitting/removing whatever's there). Use insert_clips to splice footage in without losing existing clips; use add_clips to fill empty space or deliberately overwrite.\n\nEntries are laid end-to-end starting at atFrame on the target track (entry[0] at atFrame, entry[1] immediately after, ...). The push equals the sum of the entries' durations and is applied to the target track, every sync-locked track, AND the audio track any auto-created linked audio lands on — so a clip and its linked audio stay aligned. As in add_clips, a video asset with audio spawns a linked audio clip. One undoable action; one bad entry rejects the whole call with no partial state.\n\ntrackIndex is required — ripple needs an existing track to push. For placement into empty space, use add_clips.\n\nAs in add_clips, mediaRef may be a timelineId to splice in a nested timeline.",
             inputSchema: objectSchema(
                 properties: [
-                    "trackIndex": ["type": "integer", "description": "Track index (0-based, from get_timeline) to insert into and ripple."],
+                    "trackId": ["type": "string", "description": "Track to insert into and ripple, from get_timeline or a receipt."],
                     "atFrame": ["type": "integer", "description": "Timeline frame (project frames) where insertion begins. Every clip at or after this frame on rippled tracks shifts right by the total inserted duration."],
                     "entries": [
                         "type": "array",
@@ -382,7 +382,7 @@ enum ToolDefinitions {
                         ],
                     ],
                 ],
-                required: ["trackIndex", "atFrame", "entries"]
+                required: ["trackId", "atFrame", "entries"]
             )
         ),
         AgentTool(
@@ -498,7 +498,7 @@ enum ToolDefinitions {
                             required: ["clipId", "atFrame"]
                         ),
                     ],
-                    "trackIndex": ["type": "integer", "description": "Track to cut (use with 'frames')"],
+                    "trackId": ["type": "string", "description": "Track to cut, from get_timeline (use with 'frames')."],
                     "frames": [
                         "type": "array",
                         "description": "Project frames to cut on trackIndex; each is matched to the clip containing it.",
@@ -513,18 +513,18 @@ enum ToolDefinitions {
             description: "Cuts one or more ranges out and closes the gaps in one undoable action — the fast path for filler-word/dead-air removal. Replaces hand-cranked split_clips → remove_clips → move_clips loops: pass every range at once.\n\nTwo modes — pass exactly one of clipId or trackIndex:\n• trackIndex (preferred for transcript-driven cuts): ranges are PROJECT frames and may span any number of clips on that track. get_transcript returns a clips array with nested words in project frames — collect every cut across the whole timeline and pass them in ONE call, no per-clip splitting and no re-reading the timeline between cuts. units must be 'frames'.\n• clipId: ranges are cut within that single clip only, clamped to its visible span. Allows units 'seconds' (source-media seconds, e.g. inspect_media WITHOUT a clipId or search_media hits); 'frames' = project frames. Use when you already have one clip's per-word timestamps.\n\nOverlapping ranges merge. Linked audio/video partners of every touched clip are cut on the same span so A/V stays in sync. Remaining clips shift left to close every gap; sync-locked tracks shift along to preserve alignment (their content isn't cut). Refuses without changing anything if a sync-locked track can't absorb the shift (e.g. it would move past frame 0). The refusal names the blocking track (e.g. \"V2\") — map it to its index via get_timeline and pass that index in ignoreSyncLockedTracks to cut anyway, leaving that track's clips in place. Returns the anchor track's post-cut layout (clip ids/frames) so you don't need to re-read.",
             inputSchema: objectSchema(
                 properties: [
-                    "trackIndex": ["type": "integer", "description": "Cut project-frame ranges spanning every clip they cross on this track, in one call. From get_transcript's clips array. Mutually exclusive with clipId; requires units 'frames'."],
-                    "clipId": ["type": "string", "description": "Cut ranges within this single clip only, clamped to its visible span. Mutually exclusive with trackIndex."],
+                    "trackId": ["type": "string", "description": "Cut project-frame ranges spanning every clip they cross on this track, in one call. From get_timeline or get_transcript. Mutually exclusive with clipId; requires units 'frames'."],
+                    "clipId": ["type": "string", "description": "Cut ranges within this single clip only, clamped to its visible span. Mutually exclusive with trackId."],
                     "ranges": [
                         "type": "array",
                         "description": "Ranges to remove, each a [start, end] pair (end > start). In the unit given by 'units'.",
                         "items": ["type": "array", "items": ["type": "number"], "minItems": 2, "maxItems": 2],
                     ],
                     "units": ["type": "string", "enum": ["seconds", "frames"], "description": "Interpretation of range values. 'frames' (default) = project/timeline frames, matching get_transcript and inspect_media-with-clipId. 'seconds' = source-media seconds (clipId mode only)."],
-                    "ignoreSyncLockedTracks": [
+                    "ignoreSyncLockedTrackIds": [
                         "type": "array",
-                        "items": ["type": "integer"],
-                        "description": "Track indices to exempt from sync-lock for this call only. Their clips stay put instead of shifting to close the gap. Use to get past a refusal naming a sync-locked overlay track (e.g. a text track that can't absorb the shift) when the cut doesn't touch that track's content.",
+                        "items": ["type": "string"],
+                        "description": "trackIds to exempt from sync-lock for this call only. Their clips stay put instead of shifting to close the gap. Use to get past a refusal naming a sync-locked overlay track when the cut does not touch that track's content.",
                     ],
                 ],
                 required: ["ranges"]
@@ -642,7 +642,15 @@ enum ToolDefinitions {
                     "keyframes": [
                         "type": "array",
                         "description": "Replacement keyframe rows. Empty array clears the track. Row shape depends on property — see tool description.",
-                        "items": ["type": "array"],
+                        "items": [
+                            "type": "array",
+                            "minItems": 2,
+                            "prefixItems": [["type": "integer"]],
+                            "items": ["anyOf": [
+                                ["type": "number"],
+                                ["type": "string", "enum": ["linear", "hold", "smooth", "easeIn", "easeOut", "overshoot"]],
+                            ]],
+                        ],
                     ],
                 ],
                 required: ["clipId", "property", "keyframes"]
@@ -743,21 +751,32 @@ enum ToolDefinitions {
             )
         ),
         AgentTool(
-            name: .setSpeedRamp,
-            description: "Give clips a variable speed curve (speed ramp), clear it, or toggle smooth slow motion — one undoable action. Use for \"ramp into the jump\", \"bullet time on this shot\", \"montage speed\", or \"make the slow-mo smooth\". The same curve drives preview playback, export, and the inspector's speed graph.\n\nA ramp is a list of [position, speed] points: position 0–1 across the clip's timeline length, speed 0.1–10 (1 = normal); speed changes linearly between points and the ends are pinned to 0 and 1. The clip keeps the same source content, so its timeline length changes with the curve's average speed (followers on the track ripple, linked audio follows). The curve stretches with the clip if it's later trimmed; splitting keeps each side's motion exact. Presets: ramp_in (fast → normal), ramp_out (normal → fast), bullet_time (fast, long 0.2× hold, fast), montage, hero (brief 0.25× moment mid-clip), speed_up (0.5× → 2×), slow_down (2× → 0.5×). clear: true removes the ramp and keeps the average speed as a constant speed.\n\nsmoothSlowMotion (video clips) renders interpolated in-between frames in the background — motion-compensated on Apple silicon, frame blending otherwise — so speeds below 1× play smoothly; receipts report it as rendering, ready, or failed. Text, images, nested timelines and multicam clips can't be ramped. get_timeline reports speedRamp points on ramped clips and speed as the average.",
+            name: .editSpeed,
+            description: "Change one clip's playback speed as one atomic, undoable edit. This is the speed tool: use action uniform for a constant rate (\"2x\", \"slow it to half speed\"), curve for a speed ramp (\"ramp into the jump\", \"bullet time on the landing\"), or reset for normal 1x playback. The same curve drives preview, export, and the Inspector's speed graph.\n\nA curve is a complete list of points at 0–1 positions along the clip (the first exactly 0, the last exactly 1, strictly increasing). Give each point a joined rate, or rateBefore and rateAfter for an intentional abrupt change at that point. curveAfter shapes the change from this point to the next: smooth (default), linear, ease_in, or ease_out. preset applies a named curve instead of points (ramp_in, ramp_out, bullet_time, montage, hero, speed_up, slow_down). Inspect the footage first (inspect_media / inspect_timeline) to place points on the moments that matter.\n\nThe edit keeps the clip's visible source content: its length follows the new average rate, linked audio gets the same curve, and following clips ripple. It refuses multicam members that would slip out of sync, text, images, and nested timelines. smoothSlowMotion (video only) renders interpolated frames in the background so slowed footage plays smoothly. Re-read get_timeline to verify the clip's speedRamp and placement.",
             inputSchema: objectSchema(
                 properties: [
-                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clips to ramp. Linked partners are included automatically."],
-                    "preset": ["type": "string", "enum": SpeedRampPreset.allCases.map(\.rawValue), "description": "Named curve. Use this, points, or clear."],
+                    "clipId": ["type": "string", "description": "Clip id from get_timeline. Linked media follows automatically."],
+                    "action": ["type": "string", "enum": ["uniform", "curve", "reset"], "description": "Speed edit to perform."],
+                    "rate": ["type": "number", "minimum": SpeedRamp.speedRange.lowerBound, "maximum": SpeedRamp.speedRange.upperBound, "description": "Required for uniform. Constant playback multiplier."],
                     "points": [
                         "type": "array",
-                        "description": "Custom curve: 2–16 rows of [position 0–1, speed 0.1–10].",
-                        "items": ["type": "array", "items": ["type": "number"], "minItems": 2, "maxItems": 2],
+                        "minItems": 2,
+                        "description": "curve only: complete replacement point list.",
+                        "items": objectSchema(
+                            properties: [
+                                "position": ["type": "number", "minimum": 0, "maximum": 1],
+                                "rate": ["type": "number", "minimum": SpeedRamp.speedRange.lowerBound, "maximum": SpeedRamp.speedRange.upperBound, "description": "Joined rate. Use this or both split-rate fields."],
+                                "rateBefore": ["type": "number", "minimum": SpeedRamp.speedRange.lowerBound, "maximum": SpeedRamp.speedRange.upperBound],
+                                "rateAfter": ["type": "number", "minimum": SpeedRamp.speedRange.lowerBound, "maximum": SpeedRamp.speedRange.upperBound],
+                                "curveAfter": ["type": "string", "enum": SpeedRamp.Curve.allCases.map(\.rawValue), "description": "Interpolation to the next point; default smooth. Omit on the final point."],
+                            ],
+                            required: ["position"]
+                        ),
                     ],
-                    "clear": ["type": "boolean", "description": "true removes the ramp (constant average speed remains)."],
+                    "preset": ["type": "string", "enum": SpeedRampPreset.allCases.map(\.rawValue), "description": "curve only: a named curve instead of points."],
                     "smoothSlowMotion": ["type": "boolean", "description": "Video clips only. true renders interpolated frames for smooth slow motion; false plays original frames."],
                 ],
-                required: ["clipIds"]
+                required: ["clipId", "action"]
             )
         ),
         AgentTool(
@@ -900,8 +919,12 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .undo,
-            description: "Reverts the latest action from the editor's shared undo history, whether the user or agent made it. Call only when that latest action should be reversed. For example, verify a cut with get_transcript, then undo if it overshot and retry with corrected ranges. After undoing, ids and frames returned by the reverted action may be invalid; re-read with get_timeline or get_transcript before editing again. Takes no arguments.",
-            inputSchema: objectSchema()
+            description: "Reverts one of your own edits. Every edit that changes a timeline or the media library returns an actionId in its receipt; pass it here. A timeline edit can be reverted later as long as nothing else changed that timeline since; the revert is itself an edit with its own actionId, so it can be undone too. An edit that changed the media library or added or removed a timeline can be reverted only while it is still the project's latest action. Never reverts the user's edits or another agent session's: when the timeline changed since, the call is refused and you should fix forward with editing tools or restore a snapshot with manage_snapshots. Returns status undone, or alreadyUndone when it was already reverted (by you or by the user's Undo). It never switches the user's tab. Re-read get_timeline or get_transcript afterwards: ids and frames from the reverted edit may be stale.",
+            inputSchema: objectSchema(
+                properties: [
+                    "actionId": ["type": "string", "description": "actionId from the receipt of the edit to revert. Omit to revert your most recent edit that is not yet reverted."],
+                ]
+            )
         ),
         AgentTool(
             name: .getTranscript,
@@ -911,7 +934,7 @@ enum ToolDefinitions {
                     "startFrame": ["type": "integer", "description": "Optional. Only return words ending after this project frame. Use with the returned nextStartFrame to page a long timeline."],
                     "endFrame": ["type": "integer", "description": "Optional. Only return words starting before this project frame."],
                     "clipId": ["type": "string", "description": "Scope the transcript to a single clip — returns only what that clip says, in project frames. Answers \"what's in clip X?\" without scanning the whole timeline."],
-                    "trackIndex": ["type": "integer", "description": "Scope transcription to one current timeline track from get_timeline. Use this to choose a dialogue or multicam mic lane. Mutually exclusive with clipId."],
+                    "trackId": ["type": "string", "description": "Scope transcription to one track from get_timeline, e.g. a dialogue or multicam mic lane. Mutually exclusive with clipId."],
                     "granularity": ["type": "string", "enum": ["words", "segments"], "description": "words (default) for cutting with remove_words; segments for cheap sentence-level reading — rows carry firstWordIndex to drill back into words."],
                     "language": ["type": "string", "description": "Optional BCP-47 speech language. Applies to local only; cloud auto-detects."],
                 ]
@@ -947,6 +970,11 @@ enum ToolDefinitions {
             description: "Remove dead air — quiet, speech-free sections — from the timeline's audio, ripple-closing the gaps. Sections come from on-device speech detection (the same spans marked red on waveforms): non-speech runs whose level sits well below the recording's own speech level, so music beds and loud ambience are never cut. Cuts linked A/V partners and honors sync lock; the whole pass is one undoable action.\n\nOmit clipIds to process the whole timeline, or pass clip IDs from get_timeline to process only those clips. A scoped selection must include audio from exactly one track, and all selected clips must share one track or belong to one linked A/V unit. By default, this uses the current Minimum Pause and Speech Padding controls. Pass either optional value as a one-shot override without changing those controls. Use this to tighten pacing (long pauses, dead space between takes) before or instead of word-level edits: remove_silence handles pauses, remove_words handles fillers and flubbed lines. No transcript needed. If it reports no dead air, speech analysis may still be running in the background — wait a moment and retry.",
             inputSchema: objectSchema(
                 properties: [
+                    "scope": [
+                        "type": "string",
+                        "enum": SilenceRemovalScope.allCases.map(\.rawValue),
+                        "description": "Which silences may go, per clip: all (default), leading (before the first speech), trailing (after the last speech), or internal (pauses between speech).",
+                    ],
                     "clipIds": [
                         "type": "array",
                         "items": ["type": "string"],
@@ -1048,7 +1076,7 @@ enum ToolDefinitions {
                 properties: mergedProperties([
                     "subtitleMediaRef": ["type": "string", "description": "Subtitle asset id (type 'subtitle'). Places the file's cues at their timecodes instead of transcribing. Mutually exclusive with every other parameter."],
                     "language": ["type": "string", "description": "BCP-47 speech language. Applies to local only; cloud auto-detects."],
-                    "trackIndex": ["type": "integer", "description": "Caption one current timeline track from get_timeline. Omit to auto-detect the dominant speech track."],
+                    "trackId": ["type": "string", "description": "Caption one track from get_timeline. Omit to auto-detect the dominant speech track."],
                     "transform": [
                         "type": "object",
                         "description": "Caption position and rotation; size is auto-fit per caption. x uses the selected text alignment edge.",
@@ -1373,13 +1401,13 @@ enum ToolDefinitions {
     /// MCP server only
     static let manageProject = AgentTool(
         name: .manageProject,
-        description: "List, open, create, or close ManyMotions projects for this MCP session. Set `action` to: `list` for known projects plus session-active and visible state; `open` with a name, id from list, or .mmproj path; `create` with an optional name and initial fps/aspectRatio/quality; or `close` to save and close the session project, optionally targeting another open project by name/id/path. Opening or creating changes only this session's target. Closing always completes a final save first. This tool never deletes projects or files.",
+        description: "Find, open, show, create, rename, or close ManyMotions projects. Every other project tool takes the returned id as projectId, so one session can work on several open projects at once; without projectId, tools use this session's project. Set `action` to: `list` for known projects with their id, whether each is open, and which one is visible; `open` with a name, id, or .mmproj path to load a project and make it this session's project; `show` with the same selectors to bring the project's window forward for the user without activating ManyMotions (its Dock icon bounces once instead) — use it only when the user asks to see the project or the requested edit is ready for review; `create` with an optional name and initial fps/aspectRatio/quality; `rename` with an id and the new name, only when the user asks — it renames the .mmproj package in its folder, keeps the project's id, changes its path, and is not undoable (status renamed with previousName, or unchanged); or `close` to save and close a project. A name that is invalid or taken in that folder is refused. This tool never deletes projects or files.",
         inputSchema: objectSchema(
             properties: [
-                "action": ["type": "string", "enum": ["list", "open", "create", "close"], "description": "Project operation."],
-                "name": ["type": "string", "description": "Project name. For open/close, matched case-insensitively; for create, defaults to 'Untitled Project'."],
-                "id": ["type": "string", "description": "Project id returned by action='list'. Used by open or close."],
-                "path": ["type": "string", "description": "Filesystem path to a .mmproj package. Used by open or close."],
+                "action": ["type": "string", "enum": ["list", "open", "show", "create", "rename", "close"], "description": "Project operation."],
+                "name": ["type": "string", "description": "Project name. For open/show/close, matched case-insensitively; for create, defaults to 'Untitled Project'; for rename, the new name."],
+                "id": ["type": "string", "description": "Project id returned by action='list'. Used by open, show, and close; required by rename."],
+                "path": ["type": "string", "description": "Filesystem path to a .mmproj package. Used by open, show, or close."],
                 "fps": ["type": "integer", "description": "Create only. Optional timeline frame rate (1-120)."],
                 "aspectRatio": [
                     "type": "string",
@@ -1395,8 +1423,8 @@ enum ToolDefinitions {
         )
     )
 
-    static var mcpServer: [AgentTool] { all + [manageProject] }
-    static var inAppAgent: [AgentTool] { all + [readSkill, manageSkills] }
+    static let mcpServer: [AgentTool] = (all + [manageProject]).map { $0.withScopeParameters(includeProject: true) }
+    static let inAppAgent: [AgentTool] = (all + [readSkill, manageSkills]).map { $0.withScopeParameters(includeProject: false) }
 
     private static func textTransformProperties() -> [String: [String: Any]] {
         [

@@ -10,10 +10,20 @@ struct TimelineHistorySnapshot: Codable, Sendable, Equatable, Identifiable {
     var actionName: String
     var createdAt: Date
     var timeline: Timeline
+    /// Who made it: `user`, or `agent:<session>` / `mcp:<session>` for an agent session.
+    var author: String?
 
     var isNamed: Bool { name != nil }
 
-    static let maximumNameLength = 80
+    static let userAuthor = "user"
+
+    /// Author of edits made in the current task context.
+    static var currentAuthor: String {
+        guard let origin = Analytics.origin, origin.source == "agent" || origin.source == "mcp" else { return userAuthor }
+        return "\(origin.source):\(origin.sessionID)"
+    }
+
+    static let maximumNameLength = 100
     static let automaticLimit = 40
     static let namedLimit = 100
 

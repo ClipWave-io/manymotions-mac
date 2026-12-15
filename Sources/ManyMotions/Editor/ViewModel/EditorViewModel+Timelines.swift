@@ -91,6 +91,24 @@ extension EditorViewModel {
         seekToFrame(currentFrame)
     }
 
+    /// Runs synchronous edits against a timeline other than the visible one without switching the user's tab.
+    /// Undo registered inside re-activates that timeline, as for any edit made on it.
+    func performOnBackgroundTimeline<T>(_ id: String, _ work: () throws -> T) rethrows -> T {
+        let visibleId = activeTimelineId
+        guard id != visibleId, timelines.contains(where: { $0.id == id }) else { return try work() }
+        let openIds = openTimelineIds
+        backgroundTimelineDepth += 1
+        activeTimelineId = id
+        defer {
+            activeTimelineId = visibleId
+            openTimelineIds = openIds
+            backgroundTimelineDepth -= 1
+            timelineRenderRevision &+= 1
+            notifyTimelineChanged(refreshVisuals: false)
+        }
+        return try work()
+    }
+
     /// A switch mid-gesture would orphan live mutations with no undo — put the clips back first.
     private func revertInFlightDrag() {
         if let preDrag = preDragTimeline {

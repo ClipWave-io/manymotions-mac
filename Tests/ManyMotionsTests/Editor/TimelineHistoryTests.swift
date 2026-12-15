@@ -79,41 +79,68 @@ struct TimelineHistoryTests {
         harness.editor.undo.attach(manager)
         harness.editor.loadTimelineHistory([])
         try await MCPTestSession.run(harness) { client in
-            let created = try MCPTestSession.payload(try await client.callTool(name: "manage_history", arguments: [
-                "action": .string("create"), "name": .string("Before trim"),
+            let created = try MCPTestSession.payload(try await client.callTool(name: "manage_snapshots", arguments: [
+                "action": .string("save"), "name": .string("Before trim"),
             ]).content)
-            let snapshotId = try #require((created["created"] as? [String: Any])?["snapshotId"] as? String)
+            let snapshotId = try #require((created["snapshot"] as? [String: Any])?["snapshotId"] as? String)
 
             let remove = try await client.callTool(name: "remove_clips", arguments: ["clipIds": .array([.string("a")])])
             #expect(remove.isError != true)
             #expect(harness.editor.clipFor(id: "a") == nil)
 
-            let listed = try MCPTestSession.payload(try await client.callTool(name: "manage_history", arguments: [
+            let listed = try MCPTestSession.payload(try await client.callTool(name: "manage_snapshots", arguments: [
                 "action": .string("list"),
             ]).content)
             let rows = try #require(listed["snapshots"] as? [[String: Any]])
             #expect(rows.first?["edit"] != nil)
             #expect(rows.contains { $0["name"] as? String == "Before trim" })
 
-            let restored = try await client.callTool(name: "manage_history", arguments: [
+            let restored = try await client.callTool(name: "manage_snapshots", arguments: [
                 "action": .string("restore"), "snapshotId": .string(snapshotId),
             ])
             #expect(restored.isError != true)
             #expect(harness.editor.clipFor(id: "a") != nil)
 
-            let badName = try await client.callTool(name: "manage_history", arguments: [
-                "action": .string("create"), "name": .string(""),
+            let badName = try await client.callTool(name: "manage_snapshots", arguments: [
+                "action": .string("save"), "name": .string(""),
             ])
             #expect(badName.isError == true)
 
             #expect((try await client.callTool(name: "undo")).isError != true)
             #expect(harness.editor.clipFor(id: "a") == nil)
 
-            let deleted = try await client.callTool(name: "manage_history", arguments: [
+            let deleted = try await client.callTool(name: "manage_snapshots", arguments: [
                 "action": .string("delete"), "snapshotId": .string(snapshotId),
             ])
             #expect(deleted.isError != true)
             #expect(!harness.editor.timelineHistory.contains { $0.id == snapshotId })
+        }
+    }
+
+    @Test func agentRestoreRefusesAfterTheUserEditedAndKeepsTheTab() async throws {
+        let harness = ToolHarness(timeline: Fixtures.timeline(tracks: [Fixtures.videoTrack(clips: [
+            Fixtures.clip(id: "a", start: 0, duration: 60),
+        ])]))
+        let manager = UndoManager()
+        harness.editor.undo.attach(manager)
+        harness.editor.loadTimelineHistory([])
+        let visible = harness.editor.activeTimelineId
+        let other = try #require(harness.editor.duplicateTimeline(visible, activate: false))
+        try await MCPTestSession.run(harness) { client in
+            let saved = try MCPTestSession.payload(try await client.callTool(name: "manage_snapshots", arguments: [
+                "action": .string("save"), "name": .string("Copy"), "timelineId": .string(other),
+            ]).content)
+            let snapshotId = try #require((saved["snapshot"] as? [String: Any])?["snapshotId"] as? String)
+            harness.editor.performOnBackgroundTimeline(other) {
+                harness.editor.withTimelineSwap(actionName: "Trim Clip") {
+                    harness.editor.timeline.tracks[0].clips[0].durationFrames = 20
+                }
+            }
+            let refused = try await client.callTool(name: "manage_snapshots", arguments: [
+                "action": .string("restore"), "snapshotId": .string(snapshotId), "timelineId": .string(other),
+            ])
+            #expect(refused.isError == true)
+            #expect(harness.editor.activeTimelineId == visible)
         }
     }
 }

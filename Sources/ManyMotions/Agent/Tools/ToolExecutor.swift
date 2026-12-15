@@ -10,12 +10,14 @@ final class ToolExecutor {
     // In-app chat stays with the editor owned by its project window.
     private weak var inAppEditor: EditorViewModel?
     // External MCP observes the frontmost project only to guard writes.
-    private let frontmostProjectProvider: (() -> VideoProject?)?
+    let frontmostProjectProvider: (() -> VideoProject?)?
     // External MCP stays on this project until manage_project rebinds it.
     private weak var boundProject: VideoProject?
     private var mcpClientInfo: MCPClientInfo?
     private(set) var mcpSessionActivation = Analytics.SessionActivation()
     private let analyticsSessionID = UUID().uuidString
+    /// Identity this executor's edits carry in the action ledger and snapshot authorship.
+    var ledgerAuthor: String { analyticsSessionID }
     let exportQueue: ExportQueue
     let skillStore: SkillStore
     let visualSearchModel: any VisualSearchModelLoading
@@ -71,6 +73,8 @@ final class ToolExecutor {
     }
 
     var feedbackState = FeedbackState()
+    /// Set by a call whose change must not get its own actionId (an undo-stack revert).
+    var skipsActionRecording = false
     var lastTranscriptSession: TranscriptSession?
 
     func execute(
@@ -128,7 +132,22 @@ final class ToolExecutor {
             break
         }
 
-        if !Self.canReadInactiveProject(tool), let error = projectFocusError() {
+        let scope: CallScope
+        do {
+            scope = try resolveScope(tool, args)
+        } catch {
+            let result = ToolResult.error((error as? ToolError)?.message ?? error.localizedDescription)
+            captureToolAnalytics(
+                toolName: tool.rawValue,
+                origin: origin,
+                projectId: editor?.projectId,
+                result: result,
+                started: started,
+                failureReason: "scope_invalid"
+            )
+            return result
+        }
+        if !scope.isExplicitProject, !Self.canReadInactiveProject(tool), let error = projectFocusError() {
             let result = ToolResult.error(error)
             captureToolAnalytics(
                 toolName: tool.rawValue,
@@ -141,7 +160,7 @@ final class ToolExecutor {
             return result
         }
 
-        guard let editor else {
+        guard let editor = scope.editor else {
             let result = ToolResult.error("Editor not available")
             captureToolAnalytics(
                 toolName: tool.rawValue,
@@ -153,11 +172,14 @@ final class ToolExecutor {
             )
             return result
         }
-        let activeTimelineIdBefore = editor.activeTimelineId
+        let visibleTimelineId = editor.activeTimelineId
+        let targetTimelineId = scope.timelineId ?? visibleTimelineId
         let nonAgentMutationRevisionBefore = editor.nonAgentTimelineMutationRevision
         let before = editor.timelines
+        let mediaBefore = editor.mediaManifest
+        let issuedTokensBefore = editor.undo.issuedTokenCount
         let idsBefore = currentIdUniverse(editor)
-        let result: ToolResult
+        var result: ToolResult
         var readRevision: Int?
         Log.agent.notice(
             "tool start name=\(tool.rawValue)",
@@ -165,11 +187,13 @@ final class ToolExecutor {
             data: ["tool": tool.rawValue, "projectId": editor.projectId ?? "unknown"]
         )
         do {
-            let resolved = try expandingIdPrefixes(in: args, editor: editor)
-            readRevision = editor.beginAgentTimelineRead(
-                timelineReadActivity(for: tool, args: resolved, editor: editor)
-            )
-            result = try await run(tool, editor, resolved)
+            if targetTimelineId == visibleTimelineId {
+                let resolved = try expandingIdPrefixes(in: scope.args, editor: editor)
+                readRevision = editor.beginAgentTimelineRead(
+                    timelineReadActivity(for: tool, args: resolved, editor: editor)
+                )
+            }
+            result = try await run(tool, editor, scope.args, onTimeline: targetTimelineId)
         } catch let err as ToolError {
             result = .error(err.message)
         } catch {
@@ -182,14 +206,28 @@ final class ToolExecutor {
         if !result.isError,
            timelineChanged,
            tool.publishesTimelineChanges,
+           targetTimelineId == visibleTimelineId,
            editor.nonAgentTimelineMutationRevision == nonAgentMutationRevisionBefore,
-           editor.activeTimelineId == activeTimelineIdBefore,
-           let previousTimeline = before.first(where: { $0.id == activeTimelineIdBefore }) {
+           editor.activeTimelineId == visibleTimelineId,
+           let previousTimeline = before.first(where: { $0.id == visibleTimelineId }) {
             publishAgentChanges(
                 before: previousTimeline,
                 after: editor.timeline,
                 editor: editor
             )
+        }
+        let recordsAction = !skipsActionRecording
+        skipsActionRecording = false
+        if !result.isError, recordsAction,
+           let actionId = editor.agentActions.record(
+               author: ledgerAuthor,
+               timelinesBefore: before,
+               timelinesAfter: editor.timelines,
+               changedMedia: editor.mediaManifest != mediaBefore,
+               stackTokens: editor.undo.undoTokens.filter { $0 >= issuedTokensBefore },
+               isRevert: tool == .undo
+           ) {
+            result = result.addingField("actionId", actionId)
         }
         feedbackState.record(result, for: tool)
         let elapsed = started.duration(to: .now).seconds
@@ -317,67 +355,102 @@ final class ToolExecutor {
         return Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 
-    private func run(_ tool: ToolName, _ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
+    private func run(
+        _ tool: ToolName,
+        _ editor: EditorViewModel,
+        _ args: [String: Any],
+        onTimeline timelineId: String
+    ) async throws -> ToolResult {
+        guard timelineId != editor.activeTimelineId else {
+            let resolved = try expandingIdPrefixes(in: args, editor: editor)
+            if let result = try runSynchronously(tool, editor, resolved) { return result }
+            return try await runAsynchronously(tool, editor, resolved)
+        }
+        if let result = try editor.performOnBackgroundTimeline(timelineId, {
+            try runSynchronously(tool, editor, try expandingIdPrefixes(in: args, editor: editor))
+        }) {
+            return result
+        }
+        // A suspending tool can't edit a hidden timeline safely, so it shows that timeline while it runs.
+        let visibleId = editor.activeTimelineId
+        editor.activateTimeline(timelineId)
+        defer {
+            if editor.activeTimelineId == timelineId, editor.timeline(for: visibleId) != nil {
+                editor.activateTimeline(visibleId)
+            }
+        }
+        return try await runAsynchronously(tool, editor, try expandingIdPrefixes(in: args, editor: editor))
+    }
+
+    /// Tools that never suspend; nil for the ones `runAsynchronously` handles.
+    private func runSynchronously(_ tool: ToolName, _ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult? {
         switch tool {
-        case .getTimeline:   return try getTimeline(editor, args)
-        case .getMedia:      return try getMedia(editor, args)
-        case .inspectMedia:  return try await inspectMedia(editor, args)
-        case .captureFrame:  return try await captureFrame(editor, args)
-        case .getTranscript: return try await getTranscript(editor, args)
-        case .detectBeats:   return try await detectBeats(editor, args)
-        case .inspectTimeline: return try await inspectTimeline(editor, args)
-        case .searchMedia:   return try await searchMedia(editor, args)
-        case .applyColor:    return try applyColor(editor, args)
-        case .applyEffect:   return try applyEffect(editor, args)
-        case .denoiseAudio:  return try denoiseAudio(editor, args)
-        case .inspectColor:  return try await inspectColor(editor, args)
-        case .addClips:         return try addClips(editor, args)
-        case .insertClips:      return try insertClips(editor, args)
-        case .removeClips:      return try removeClips(editor, args)
-        case .manageClipLinks:  return try manageClipLinks(editor, args)
-        case .manageTracks:     return try manageTracks(editor, args)
-        case .moveClips:        return try moveClips(editor, args)
-        case .applyLayout:      return try applyLayout(editor, args)
-        case .swapClipMedia:    return try swapClipMedia(editor, args)
+        case .getTimeline: return try getTimeline(editor, args)
+        case .getMedia: return try getMedia(editor, args)
+        case .applyColor: return try applyColor(editor, args)
+        case .applyEffect: return try applyEffect(editor, args)
+        case .denoiseAudio: return try denoiseAudio(editor, args)
+        case .addClips: return try addClips(editor, args)
+        case .insertClips: return try insertClips(editor, args)
+        case .removeClips: return try removeClips(editor, args)
+        case .manageClipLinks: return try manageClipLinks(editor, args)
+        case .manageTracks: return try manageTracks(editor, args)
+        case .moveClips: return try moveClips(editor, args)
+        case .applyLayout: return try applyLayout(editor, args)
+        case .swapClipMedia: return try swapClipMedia(editor, args)
         case .setClipProperties: return try setClipProperties(editor, args)
         case .copyClipSettings: return try copyClipSettings(editor, args)
-        case .setKeyframes:     return try setKeyframes(editor, args)
-        case .setSpeedRamp:     return try setSpeedRamp(editor, args)
-        case .applyMotion:      return try applyMotion(editor, args)
-        case .addTransitions:   return try addTransitions(editor, args)
-        case .manageMasks:      return try await manageMasks(editor, args)
-        case .subjectFront:     return try await subjectFront(editor, args)
-        case .splitClips:       return try splitClips(editor, args)
+        case .setKeyframes: return try setKeyframes(editor, args)
+        case .editSpeed: return try editSpeed(editor, args)
+        case .applyMotion: return try applyMotion(editor, args)
+        case .addTransitions: return try addTransitions(editor, args)
+        case .splitClips: return try splitClips(editor, args)
         case .rippleDeleteRanges: return try rippleDeleteRanges(editor, args)
-        case .removeWords:   return try await removeWords(editor, args)
         case .removeSilence: return try removeSilence(editor, args)
-        case .syncClips:     return try await syncClips(editor, args)
-        case .manageMulticam: return try await manageMulticam(editor, args)
-        case .changeCam:     return try changeCam(editor, args)
-        case .getMulticam:   return try getMulticam(editor, args)
-        case .undo:          return try undo(editor)
-        case .addTexts:      return try addTexts(editor, args)
-        case .updateText:    return try updateText(editor, args)
-        case .addCaptions:   return try await addCaptions(editor, args)
-        case .exportProject: return try await exportProject(editor, args)
+        case .changeCam: return try changeCam(editor, args)
+        case .getMulticam: return try getMulticam(editor, args)
+        case .undo: return try undo(editor, args)
+        case .addTexts: return try addTexts(editor, args)
+        case .updateText: return try updateText(editor, args)
         case .manageExports: return try manageExports(editor, args)
         case .generateVideo: return try generate(editor, args, type: .video)
         case .generateImage: return try generate(editor, args, type: .image)
-        case .generateAudio: return try await generateAudio(editor, args)
-        case .upscaleMedia:  return try upscaleMedia(editor, args)
-        case .importMedia:   return try await importMedia(editor, args)
-        case .listModels:    return listModels(args)
+        case .upscaleMedia: return try upscaleMedia(editor, args)
+        case .listModels: return listModels(args)
         case .organizeMedia: return try organizeMedia(editor, args)
-        case .sendFeedback:  return try await sendFeedback(editor, args)
         case .setProjectSettings: return try setProjectSettings(editor, args)
-        case .createTimeline:     return try createTimeline(editor, args)
-        case .setActiveTimeline:  return try setActiveTimeline(editor, args)
-        case .manageMarkers:      return try manageMarkers(editor, args)
-        case .manageHistory:      return try manageHistory(editor, args)
-        case .readSkill:     return readSkill(args)
-        case .manageSkills:  return try await manageSkills(args)
-        case .manageProject:
-            return await manageProject(args)
+        case .createTimeline: return try createTimeline(editor, args)
+        case .setActiveTimeline: return try setActiveTimeline(editor, args)
+        case .manageMarkers: return try manageMarkers(editor, args)
+        case .manageSnapshots: return try manageSnapshots(editor, args)
+        case .readSkill: return readSkill(args)
+        default: return nil
+        }
+    }
+
+    private func runAsynchronously(_ tool: ToolName, _ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
+        switch tool {
+        case .inspectMedia: return try await inspectMedia(editor, args)
+        case .captureFrame: return try await captureFrame(editor, args)
+        case .getTranscript: return try await getTranscript(editor, args)
+        case .detectBeats: return try await detectBeats(editor, args)
+        case .inspectTimeline: return try await inspectTimeline(editor, args)
+        case .searchMedia: return try await searchMedia(editor, args)
+        case .inspectColor: return try await inspectColor(editor, args)
+        case .manageMasks: return try await manageMasks(editor, args)
+        case .subjectFront: return try await subjectFront(editor, args)
+        case .removeWords: return try await removeWords(editor, args)
+        case .syncClips: return try await syncClips(editor, args)
+        case .manageMulticam: return try await manageMulticam(editor, args)
+        case .addCaptions: return try await addCaptions(editor, args)
+        case .exportProject: return try await exportProject(editor, args)
+        case .generateAudio: return try await generateAudio(editor, args)
+        case .importMedia: return try await importMedia(editor, args)
+        case .sendFeedback: return try await sendFeedback(editor, args)
+        case .manageSkills: return try await manageSkills(args)
+        case .manageProject: return await manageProject(args)
+        default:
+            throw ToolError("\(tool.rawValue) has no implementation.")
         }
     }
 
@@ -394,13 +467,6 @@ final class ToolExecutor {
             skillOrigin: skillStore.origin(for: id).rawValue
         )
         return .ok(body)
-    }
-
-    func undo(_ editor: EditorViewModel) throws -> ToolResult {
-        guard editor.undo.undoLatest() != nil else {
-            throw ToolError("Nothing to undo.")
-        }
-        return .ok("Undid the latest action. The timeline is restored to its state before that edit; re-read with get_timeline or get_transcript before editing again.")
     }
 
     // Shared helpers used by tool extensions in other files.

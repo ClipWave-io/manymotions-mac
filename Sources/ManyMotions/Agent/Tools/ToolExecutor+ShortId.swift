@@ -20,17 +20,19 @@ extension ToolExecutor {
     /// Returns all ids visible to the agent.
     func currentIdUniverse(_ editor: EditorViewModel) -> Set<String> {
         var ids = Set<String>()
-        for timeline in editor.timelines { ids.insert(timeline.id) }
-        for track in editor.timeline.tracks {
-            ids.insert(track.id)
-            for clip in track.clips {
-                ids.insert(clip.id)
-                if let captionGroupId = clip.captionGroupId { ids.insert(captionGroupId) }
-                if let linkGroupId = clip.linkGroupId { ids.insert(linkGroupId) }
-                for mask in clip.masks ?? [] { ids.insert(mask.id) }
+        for timeline in editor.timelines {
+            ids.insert(timeline.id)
+            for track in timeline.tracks {
+                ids.insert(track.id)
+                for clip in track.clips {
+                    ids.insert(clip.id)
+                    if let captionGroupId = clip.captionGroupId { ids.insert(captionGroupId) }
+                    if let linkGroupId = clip.linkGroupId { ids.insert(linkGroupId) }
+                    for mask in clip.masks ?? [] { ids.insert(mask.id) }
+                }
             }
+            for marker in timeline.markers { ids.insert(marker.id) }
         }
-        for marker in editor.timeline.markers { ids.insert(marker.id) }
         for asset in editor.mediaAssets { ids.insert(asset.id) }
         for group in editor.multicamGroups {
             ids.insert(group.id)

@@ -233,7 +233,7 @@ extension ToolExecutor {
     static let transcriptWordLimit = 10000
 
     private static let inspectMaxSegments = 400
-    private static let getTranscriptAllowedKeys: Set<String> = ["startFrame", "endFrame", "clipId", "trackIndex", "wordTimestamps", "language", "granularity"]
+    private static let getTranscriptAllowedKeys: Set<String> = ["startFrame", "endFrame", "clipId", "trackId", "wordTimestamps", "language", "granularity"]
 
     func resolveTranscriptionScope(
         _ editor: EditorViewModel,
@@ -241,7 +241,10 @@ extension ToolExecutor {
         path: String
     ) throws -> TranscriptionScope {
         let clipId = args.string("clipId")
-        guard let rawTrackIndex = args["trackIndex"] else {
+        if let raw = args["trackId"], !(raw is String) {
+            throw ToolError("\(path): trackId must be a string from get_timeline.")
+        }
+        guard let trackId = args.string("trackId") else {
             guard let clipId else { return .automatic }
             guard editor.findClip(id: clipId) != nil else {
                 throw ToolError("Clip \(clipId) not found.")
@@ -252,24 +255,16 @@ extension ToolExecutor {
             throw ToolError("Clip \(clipId) has no transcribable audio.")
         }
         guard clipId == nil else {
-            throw ToolError("\(path): pass either clipId or trackIndex, not both.")
+            throw ToolError("\(path): pass either clipId or trackId, not both.")
         }
-        guard let trackIndex = exactJSONInt(rawTrackIndex) else {
-            throw ToolError("\(path): trackIndex must be an integer.")
-        }
-        guard editor.timeline.tracks.indices.contains(trackIndex) else {
-            let validRange = editor.timeline.tracks.isEmpty
-                ? "the timeline has no tracks"
-                : "valid range: 0..\(editor.timeline.tracks.count - 1)"
-            throw ToolError("\(path): trackIndex \(trackIndex) is out of range (\(validRange)).")
-        }
+        let trackIndex = try editor.trackIndex(forAgentTrackId: trackId, path: "\(path).trackId")
         let track = editor.timeline.tracks[trackIndex]
         let scope = TranscriptionScope.track(id: track.id)
         if !scope.targets(in: editor).isEmpty { return scope }
         if let linked = linkedAudioScope(for: track.clips.map(\.id), editor: editor) {
             return linked
         }
-        throw ToolError("\(path): track \(trackIndex) has no transcribable audio.")
+        throw ToolError("\(path): track \(trackId) has no transcribable audio.")
     }
 
     private func linkedAudioScope(

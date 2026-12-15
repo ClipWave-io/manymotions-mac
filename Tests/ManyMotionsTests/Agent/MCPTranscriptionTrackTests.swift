@@ -28,7 +28,7 @@ struct MCPTranscriptionTrackTests {
             for name in ["get_transcript", "add_captions"] {
                 let tool = try #require(tools.first { $0.name == name })
                 let properties = try #require(tool.inputSchema.objectValue?["properties"]?.objectValue)
-                #expect(properties["trackIndex"]?.objectValue?["type"]?.stringValue == "integer")
+                #expect(properties["trackId"]?.objectValue?["type"]?.stringValue == "string")
             }
             let captionTool = try #require(tools.first { $0.name == "add_captions" })
             let captionProperties = try #require(
@@ -47,7 +47,7 @@ struct MCPTranscriptionTrackTests {
 
             let transcript = try await client.callTool(
                 name: "get_transcript",
-                arguments: ["trackIndex": .int(1)]
+                arguments: ["trackId": .string("second-track")]
             )
             #expect(transcript.isError != true)
             #expect(harness.executor.lastTranscriptSession?.scope == .track(id: "second-track"))
@@ -56,7 +56,7 @@ struct MCPTranscriptionTrackTests {
             for name in ["get_transcript", "add_captions"] {
                 let invalid = try await client.callTool(
                     name: name,
-                    arguments: ["trackIndex": .int(4)]
+                    arguments: ["trackId": .string("missing-track")]
                 )
                 #expect(invalid.isError == true)
             }
