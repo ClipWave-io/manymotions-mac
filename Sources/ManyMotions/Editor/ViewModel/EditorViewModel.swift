@@ -44,6 +44,7 @@ final class EditorViewModel {
     @ObservationIgnored var nonAgentTimelineMutationRevision = 0
     /// Non-zero while an agent call edits a timeline the user isn't looking at.
     @ObservationIgnored var backgroundTimelineDepth = 0
+    @ObservationIgnored var backgroundVisibleTimelineId: String?
     @ObservationIgnored let agentActions = AgentActionLedger()
     var activeTimelineId: String
     var openTimelineIds: [String]

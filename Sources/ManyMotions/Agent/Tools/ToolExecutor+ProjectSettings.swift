@@ -87,7 +87,7 @@ extension ToolExecutor {
         return editor.undo.perform("Set Project Settings (Agent)") {
             var colorChanged = false
             if let space = validated.outputColorSpace { colorChanged = editor.setOutputColorSpace(space) }
-            var result = setProjectSettings(editor, settings)
+            var result = setProjectSettings(editor, settings, colorChanged: colorChanged)
             result = result.addingField("outputColorSpace", editor.timeline.outputColorSpace.rawValue)
             if colorChanged, editor.timeline.outputColorSpace.isHDR {
                 result = result.addingField("colorNote", "HDR timeline: export renders 10-bit H.265 or ProRes 422 HQ tagged Rec. 2100; SDR clips and titles keep SDR brightness.")
@@ -98,7 +98,8 @@ extension ToolExecutor {
 
     func setProjectSettings(
         _ editor: EditorViewModel,
-        _ resolved: (fps: Int, width: Int, height: Int)
+        _ resolved: (fps: Int, width: Int, height: Int),
+        colorChanged: Bool = false
     ) -> ToolResult {
         let newFPS = resolved.fps
         let newWidth = resolved.width
@@ -113,6 +114,7 @@ extension ToolExecutor {
         var changed: [String] = []
         if newFPS != prevFPS { changed.append("fps") }
         if newWidth != prevWidth || newHeight != prevHeight { changed.append("resolution") }
+        if colorChanged { changed.append("outputColorSpace") }
 
         var payload: [String: Any] = [
             "fps": newFPS,

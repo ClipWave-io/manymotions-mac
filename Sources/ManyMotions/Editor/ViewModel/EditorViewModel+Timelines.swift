@@ -91,6 +91,9 @@ extension EditorViewModel {
         seekToFrame(currentFrame)
     }
 
+    /// The tab the user sees, even while an agent call targets another timeline.
+    var visibleTimelineId: String { backgroundVisibleTimelineId ?? activeTimelineId }
+
     /// Runs synchronous edits against a timeline other than the visible one without switching the user's tab.
     /// Undo registered inside re-activates that timeline, as for any edit made on it.
     func performOnBackgroundTimeline<T>(_ id: String, _ work: () throws -> T) rethrows -> T {
@@ -98,8 +101,10 @@ extension EditorViewModel {
         guard id != visibleId, timelines.contains(where: { $0.id == id }) else { return try work() }
         let openIds = openTimelineIds
         backgroundTimelineDepth += 1
+        backgroundVisibleTimelineId = visibleId
         activeTimelineId = id
         defer {
+            backgroundVisibleTimelineId = nil
             activeTimelineId = visibleId
             openTimelineIds = openIds
             backgroundTimelineDepth -= 1

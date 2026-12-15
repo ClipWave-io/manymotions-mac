@@ -97,12 +97,14 @@
 "Add to chat" = "Add to chat";
 "Add video to the timeline, then mark a range to score only part of it." = "Add video to the timeline, then mark a range to score only part of it.";
 "Add your own API key to use this model." = "Add your own API key to use this model.";
+"Added %lld scenes to the timeline." = "Added %lld scenes to the timeline.";
 "Added to %@" = "Added to %@";
 "Add…" = "Add…";
 "Adjust" = "Adjust";
 "Adjust Range" = "Adjust Range";
 "Adobe Premiere Pro" = "Adobe Premiere Pro";
 "Ads and branded content" = "Ads and branded content";
+"Agent" = "Agent";
 "Agent Mode" = "Agent Mode";
 "Agent Panel" = "Agent Panel";
 "Agentic editing" = "Agentic editing";
@@ -119,7 +121,6 @@
 "App version %@ and macOS %@ are included." = "App version %@ and macOS %@ are included.";
 "Appearance" = "Appearance";
 "Apply" = "Apply";
-"Apply Look…" = "Apply Look…";
 "Apply…" = "Apply…";
 "Ask anything, or start with:" = "Ask anything, or start with:";
 "Ask, or type @ to reference media" = "Ask, or type @ to reference media";
@@ -236,6 +237,7 @@
 "Color" = "Color";
 "Color Burn" = "Color Burn";
 "Color Dodge" = "Color Dodge";
+"Color Space" = "Color Space";
 "Color Wheels" = "Color Wheels";
 "Color for the active word." = "Color for the active word.";
 "Comments" = "Comments";
@@ -243,6 +245,7 @@
 "Community Skills Unavailable" = "Community Skills Unavailable";
 "Compatibility: %@" = "Compatibility: %@";
 "Completed" = "Completed";
+"Condensed Italic" = "Condensed Italic";
 "Connect" = "Connect";
 "Connect an agent" = "Connect an agent";
 "Connect an external agent to inspect and edit the open ManyMotions project." = "Connect an external agent to inspect and edit the open ManyMotions project.";
@@ -291,6 +294,8 @@
 "Cut to the beat" = "Cut to the beat";
 "DaVinci Resolve" = "DaVinci Resolve";
 "Dark" = "Dark";
+"Dark Pill" = "Dark Pill";
+"Dark Pill Karaoke" = "Dark Pill Karaoke";
 "Dark appearance" = "Dark appearance";
 "Darken" = "Darken";
 "Date Added" = "Date Added";
@@ -334,6 +339,7 @@
 "Detect Beats" = "Detect Beats";
 "Detected %lld beats at %lld BPM." = "Detected %lld beats at %lld BPM.";
 "Detected %lld beats." = "Detected %lld beats.";
+"Detecting scenes…" = "Detecting scenes…";
 "Detecting speech in %lld files…" = "Detecting speech in %lld files…";
 "Detecting speech…" = "Detecting speech…";
 "Difference" = "Difference";
@@ -406,6 +412,7 @@
 "Exposure" = "Exposure";
 "Extend" = "Extend";
 "Extends captions across short gaps and holds the final caption." = "Extends captions across short gaps and holds the final caption.";
+"External Agent" = "External Agent";
 "Extra Large" = "Extra Large";
 "Extract Audio" = "Extract Audio";
 "FLUX Enhance" = "FLUX Enhance";
@@ -495,6 +502,9 @@
 "Grid 2×2" = "Grid 2×2";
 "Grid 3×3" = "Grid 3×3";
 "Grid 4×4" = "Grid 4×4";
+"Grotesk Fade" = "Grotesk Fade";
+"Grotesk One Word" = "Grotesk One Word";
+"Grotesk Pop" = "Grotesk Pop";
 "Grouped" = "Grouped";
 "Hacker News" = "Hacker News";
 "Hand (H)" = "Hand (H)";
@@ -586,6 +596,7 @@
 "Library" = "Library";
 "Lift" = "Lift";
 "Light" = "Light";
+"Light Pill Karaoke" = "Light Pill Karaoke";
 "Light appearance" = "Light appearance";
 "Lighten" = "Lighten";
 "Line Blur" = "Line Blur";
@@ -618,6 +629,7 @@
 "MCP Instructions" = "MCP Instructions";
 "MCP Server" = "MCP Server";
 "MCP Setup" = "MCP Setup";
+"Magenta Block" = "Magenta Block";
 "Magic Mask" = "Magic Mask";
 "Magic Masks track on this Mac in the background." = "Magic Masks track on this Mac in the background.";
 "Main + Sidebar" = "Main + Sidebar";
@@ -638,6 +650,7 @@
 "Mark Silence" = "Mark Silence";
 "Mark Speakers" = "Mark Speakers";
 "Marker %lld" = "Marker %lld";
+"Marker Outline" = "Marker Outline";
 "Marker name" = "Marker name";
 "Markers" = "Markers";
 "Marketer" = "Marketer";
@@ -673,6 +686,7 @@
 "Models" = "Models";
 "Modified" = "Modified";
 "Moments" = "Moments";
+"Mono Typewriter" = "Mono Typewriter";
 "Montage" = "Montage";
 "Mood" = "Mood";
 "More" = "More";
@@ -723,6 +737,8 @@
 "No music models available." = "No music models available.";
 "No projects found" = "No projects found";
 "No prompt needed" = "No prompt needed";
+"No scene cuts found in this clip." = "No scene cuts found in this clip.";
+"No scene cuts found in this video." = "No scene cuts found in this video.";
 "No speech detected." = "No speech detected.";
 "No track" = "No track";
 "No video" = "No video";
@@ -803,6 +819,8 @@
 "Prompt" = "Prompt";
 "Punch In" = "Punch In";
 "Punch Zoom" = "Punch Zoom";
+"Purple Block" = "Purple Block";
+"Purple Pill Karaoke" = "Purple Pill Karaoke";
 "Quality" = "Quality";
 "Queued" = "Queued";
 "Quick questions" = "Quick questions";
@@ -815,9 +833,13 @@
 "Razor Tool" = "Razor Tool";
 "Re-render the same motion at full quality in 1080p" = "Re-render the same motion at full quality in 1080p";
 "Reasoning effort" = "Reasoning effort";
+"Rec. 2100 HLG (HDR)" = "Rec. 2100 HLG (HDR)";
+"Rec. 2100 PQ (HDR)" = "Rec. 2100 PQ (HDR)";
+"Rec. 709 (SDR)" = "Rec. 709 (SDR)";
 "Record Audio at Playhead" = "Record Audio at Playhead";
 "Recording couldn't start: %@" = "Recording couldn't start: %@";
 "Rectangle" = "Rectangle";
+"Red Impact" = "Red Impact";
 "Redetect Beats" = "Redetect Beats";
 "Redo" = "Redo";
 "Redo (⇧⌘Z)" = "Redo (⇧⌘Z)";
@@ -833,6 +855,7 @@
 "Refresh Community Skills" = "Refresh Community Skills";
 "Refresh to check for available skills." = "Refresh to check for available skills.";
 "Regenerate with the same parameters" = "Regenerate with the same parameters";
+"Regular" = "Regular";
 "Relink Folder…" = "Relink Folder…";
 "Relinked %lld of %lld offline clips." = "Relinked %lld of %lld offline clips.";
 "Relink…" = "Relink…";
@@ -863,6 +886,8 @@
 "Rendering…" = "Rendering…";
 "Replace clip source" = "Replace clip source";
 "Replacement Audio" = "Replacement Audio";
+"Reply" = "Reply";
+"Reply to this comment" = "Reply to this comment";
 "Report a Problem" = "Report a Problem";
 "Requires a paid plan" = "Requires a paid plan";
 "Rerun" = "Rerun";
@@ -878,6 +903,7 @@
 "Restart ManyMotions to apply this change." = "Restart ManyMotions to apply this change.";
 "Restore" = "Restore";
 "Restore Preset" = "Restore Preset";
+"Retro One Word" = "Retro One Word";
 "Retry" = "Retry";
 "Retry Download" = "Retry Download";
 "Reveal in Finder" = "Reveal in Finder";
@@ -915,6 +941,7 @@
 "Save this project to view activity" = "Save this project to view activity";
 "Saves a copy of this project with all media bundled inside, so it opens on any machine." = "Saves a copy of this project with all media bundled inside, so it opens on any machine.";
 "Scale" = "Scale";
+"Scene detection failed: %@" = "Scene detection failed: %@";
 "Scope (2.39:1)" = "Scope (2.39:1)";
 "Score my timeline" = "Score my timeline";
 "Screen" = "Screen";
@@ -944,9 +971,13 @@
 "Send crash reports" = "Send crash reports";
 "Send feedback" = "Send feedback";
 "Send only the visible clip range to the model, not the full source." = "Send only the visible clip range to the model, not the full source.";
+"Send to Agent" = "Send to Agent";
 "Send usage data from your interactions with ManyMotions to help improve the app." = "Send usage data from your interactions with ManyMotions to help improve the app.";
 "Sending…" = "Sending…";
 "Sequence" = "Sequence";
+"Serif Fade" = "Serif Fade";
+"Serif Pill Karaoke" = "Serif Pill Karaoke";
+"Serif Pop" = "Serif Pop";
 "Server URL" = "Server URL";
 "Set as first frame" = "Set as first frame";
 "Set as reference" = "Set as reference";
@@ -1016,14 +1047,18 @@
 "Spill" = "Spill";
 "Spin" = "Spin";
 "Split Letters" = "Split Letters";
+"Split at %lld scene cuts." = "Split at %lld scene cuts.";
 "Split at Playhead" = "Split at Playhead";
 "Split at Playhead (⌘K)" = "Split at Playhead (⌘K)";
+"Split at Scene Cuts" = "Split at Scene Cuts";
+"Split into Scenes" = "Split into Scenes";
 "Spoken" = "Spoken";
 "Square (1:1)" = "Square (1:1)";
 "Start creating" = "Start creating";
 "Start creating, or explore these to get the most out of ManyMotions." = "Start creating, or explore these to get the most out of ManyMotions.";
 "Start from the shortcuts of the editor you know." = "Start from the shortcuts of the editor you know.";
 "Starts %@s into the group's clock; matched the master with %@%% confidence." = "Starts %@s into the group's clock; matched the master with %@%% confidence.";
+"Status" = "Status";
 "Status Filter" = "Status Filter";
 "Status: %@" = "Status: %@";
 "Step %lld of %lld" = "Step %lld of %lld";
@@ -1061,6 +1096,7 @@
 "System Language" = "System Language";
 "System appearance" = "System appearance";
 "Take a screenshot of the preview and use it as a reference for generation. Particularly useful for creating AI transitions." = "Take a screenshot of the preview and use it as a reference for generation. Particularly useful for creating AI transitions.";
+"Tall Serif" = "Tall Serif";
 "Target Language" = "Target Language";
 "Tell us about your work" = "Tell us about your work";
 "Temperature" = "Temperature";
@@ -1084,6 +1120,7 @@
 "This model cannot cap the output at 60 FPS." = "This model cannot cap the output at 60 FPS.";
 "This permanently removes %@." = "This permanently removes %@.";
 "This source can’t replace the clip." = "This source can’t replace the clip.";
+"Thread" = "Thread";
 "Three-Stack" = "Three-Stack";
 "Three-Up" = "Three-Up";
 "Threshold" = "Threshold";
@@ -1211,6 +1248,7 @@
 "Whites" = "Whites";
 "Whole timeline · %@" = "Whole timeline · %@";
 "Wide (1.85:1)" = "Wide (1.85:1)";
+"Wide Yellow" = "Wide Yellow";
 "Width" = "Width";
 "Wipe Reveal" = "Wipe Reveal";
 "Word Pop" = "Word Pop";
@@ -1219,9 +1257,12 @@
 "Word Slide" = "Word Slide";
 "Working on %@" = "Working on %@";
 "Workspace layout" = "Workspace layout";
+"Write a reply first." = "Write a reply first.";
 "Writes keyframes you can edit afterwards." = "Writes keyframes you can edit afterwards.";
 "X" = "X";
 "X High" = "X High";
+"Yellow Highlight" = "Yellow Highlight";
+"You" = "You";
 "You changed some shortcuts from this preset." = "You changed some shortcuts from this preset.";
 "You were not charged for this generation" = "You were not charged for this generation";
 "You're all set" = "You're all set";

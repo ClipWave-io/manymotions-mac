@@ -216,7 +216,7 @@ struct TextAnimateTab: View {
         let anim = clip.textAnimation ?? TextAnimation()
         EditorPanelGroup(L10n.string("Animation")) {
             InspectorRow(label: L10n.string("Animate")) {
-                Toggle("", isOn: Binding(
+                Toggle(L10n.string("Animate"), isOn: Binding(
                     get: { anim.isEnabled },
                     set: { enabled in setAnim { $0.isEnabled = enabled } }
                 ))

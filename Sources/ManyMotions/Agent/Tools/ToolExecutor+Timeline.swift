@@ -105,7 +105,7 @@ extension ToolExecutor {
     func timelineEntries(_ editor: EditorViewModel, detailed: Bool = false) -> [[String: Any]] {
         editor.timelines.map { t in
             var e: [String: Any] = ["timelineId": t.id, "name": t.name]
-            if t.id == editor.activeTimelineId { e["active"] = true }
+            if t.id == editor.visibleTimelineId { e["active"] = true }
             if detailed {
                 e["durationSeconds"] = Double(t.totalFrames) / Double(max(t.fps, 1))
                 if let path = folderPathString(t.folderId, editor: editor) { e["folder"] = path }
