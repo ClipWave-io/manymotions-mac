@@ -16,4 +16,9 @@ AppAppearanceStore.shared.apply()
 let delegate = AppDelegate.shared
 app.delegate = delegate
 app.mainMenu = MainMenuBuilder.buildMenu()
+let shortcutsObserver = NotificationCenter.default.addObserver(
+    forName: .editorShortcutsChanged, object: nil, queue: .main
+) { _ in
+    MainActor.assumeIsolated { NSApp.mainMenu = MainMenuBuilder.buildMenu() }
+}
 app.run()

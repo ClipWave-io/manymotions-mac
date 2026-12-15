@@ -450,6 +450,7 @@ enum AppTheme {
     }
 
     enum Settings {
+        static let shortcutRecorderWidth: CGFloat = 120
         static let sidebarWidth: CGFloat = 220
         static let contentMaxWidth: CGFloat = 640
         static let creditInputWidth: CGFloat = 56

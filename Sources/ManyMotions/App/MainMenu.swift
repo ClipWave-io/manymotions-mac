@@ -78,45 +78,21 @@ enum MainMenuBuilder {
         menu.addItem(withTitle: L10n.string("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         menu.addItem(.separator())
 
-        let selectForwardTrackItem = NSMenuItem(title: L10n.string("Select Forward on Track"), action: #selector(EditorActions.selectForwardOnTrack(_:)), keyEquivalent: "a")
-        selectForwardTrackItem.keyEquivalentModifierMask = []
-        menu.addItem(selectForwardTrackItem)
-
-        let selectForwardAllItem = NSMenuItem(title: L10n.string("Select Forward on All Tracks"), action: #selector(EditorActions.selectForwardOnAllTracks(_:)), keyEquivalent: "a")
-        selectForwardAllItem.keyEquivalentModifierMask = [.shift]
-        menu.addItem(selectForwardAllItem)
+        menu.addItem(commandItem(L10n.string("Select Forward on Track"), #selector(EditorActions.selectForwardOnTrack(_:)), .selectForwardOnTrack))
+        menu.addItem(commandItem(L10n.string("Select Forward on All Tracks"), #selector(EditorActions.selectForwardOnAllTracks(_:)), .selectForwardOnAllTracks))
 
         menu.addItem(.separator())
 
-        let splitItem = NSMenuItem(title: L10n.string("Split at Playhead"), action: #selector(EditorActions.splitAtPlayhead(_:)), keyEquivalent: "k")
-        splitItem.keyEquivalentModifierMask = [.command]
-        menu.addItem(splitItem)
-
-        let rippleTrimStartItem = NSMenuItem(title: L10n.string("Ripple Trim Start to Playhead"), action: #selector(EditorActions.rippleTrimStartToPlayhead(_:)), keyEquivalent: "q")
-        rippleTrimStartItem.keyEquivalentModifierMask = []
-        menu.addItem(rippleTrimStartItem)
-
-        let rippleTrimEndItem = NSMenuItem(title: L10n.string("Ripple Trim End to Playhead"), action: #selector(EditorActions.rippleTrimEndToPlayhead(_:)), keyEquivalent: "w")
-        rippleTrimEndItem.keyEquivalentModifierMask = []
-        menu.addItem(rippleTrimEndItem)
-
-        let trimStartItem = NSMenuItem(title: L10n.string("Trim Start to Playhead"), action: #selector(EditorActions.trimStartToPlayhead(_:)), keyEquivalent: "q")
-        trimStartItem.keyEquivalentModifierMask = [.option]
-        menu.addItem(trimStartItem)
-
-        let trimEndItem = NSMenuItem(title: L10n.string("Trim End to Playhead"), action: #selector(EditorActions.trimEndToPlayhead(_:)), keyEquivalent: "w")
-        trimEndItem.keyEquivalentModifierMask = [.option]
-        menu.addItem(trimEndItem)
+        menu.addItem(commandItem(L10n.string("Split at Playhead"), #selector(EditorActions.splitAtPlayhead(_:)), .splitAtPlayhead))
+        menu.addItem(commandItem(L10n.string("Ripple Trim Start to Playhead"), #selector(EditorActions.rippleTrimStartToPlayhead(_:)), .rippleTrimStart))
+        menu.addItem(commandItem(L10n.string("Ripple Trim End to Playhead"), #selector(EditorActions.rippleTrimEndToPlayhead(_:)), .rippleTrimEnd))
+        menu.addItem(commandItem(L10n.string("Trim Start to Playhead"), #selector(EditorActions.trimStartToPlayhead(_:)), .trimStart))
+        menu.addItem(commandItem(L10n.string("Trim End to Playhead"), #selector(EditorActions.trimEndToPlayhead(_:)), .trimEnd))
 
         menu.addItem(.separator())
 
-        let deleteItem = NSMenuItem(title: L10n.string("Delete"), action: #selector(EditorActions.deleteSelectedClips(_:)), keyEquivalent: "\u{8}") // backspace
-        deleteItem.keyEquivalentModifierMask = []
-        menu.addItem(deleteItem)
-
-        let rippleDeleteItem = NSMenuItem(title: L10n.string("Ripple Delete"), action: #selector(EditorActions.rippleDeleteSelected(_:)), keyEquivalent: "\u{8}") // backspace
-        rippleDeleteItem.keyEquivalentModifierMask = [.shift]
-        menu.addItem(rippleDeleteItem)
+        menu.addItem(commandItem(L10n.string("Delete"), #selector(EditorActions.deleteSelectedClips(_:)), .delete))
+        menu.addItem(commandItem(L10n.string("Ripple Delete"), #selector(EditorActions.rippleDeleteSelected(_:)), .rippleDelete))
 
         menu.addItem(
             withTitle: L10n.string("Ripple Timeline Markers"),
@@ -154,9 +130,7 @@ enum MainMenuBuilder {
 
         menu.addItem(.separator())
 
-        let zoomFitItem = NSMenuItem(title: L10n.string("Zoom Timeline to Fit"), action: #selector(EditorActions.zoomTimelineToFit(_:)), keyEquivalent: "z")
-        zoomFitItem.keyEquivalentModifierMask = [.shift]
-        menu.addItem(zoomFitItem)
+        menu.addItem(commandItem(L10n.string("Zoom Timeline to Fit"), #selector(EditorActions.zoomTimelineToFit(_:)), .zoomToFit))
 
         menu.addItem(.separator())
         menu.addItem(layoutSubmenuItem())
@@ -183,6 +157,16 @@ enum MainMenuBuilder {
         submenu.addItem(verticalItem)
 
         item.submenu = submenu
+        return item
+    }
+
+    /// Editor command item whose key equivalent mirrors the user's keymap (the key monitor performs it).
+    private static func commandItem(_ title: String, _ action: Selector, _ command: EditorCommand) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        if let equivalent = ShortcutStore.shared.bindings(for: command).lazy.compactMap(\.menuKeyEquivalent).first {
+            item.keyEquivalent = equivalent.key
+            item.keyEquivalentModifierMask = equivalent.modifiers
+        }
         return item
     }
 

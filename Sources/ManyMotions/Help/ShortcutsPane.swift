@@ -1,41 +1,13 @@
 import SwiftUI
 
 struct ShortcutsPane: View {
-    private static let allShortcuts: [ShortcutGroup] = [
-        ShortcutGroup(title: L10n.string("Playback"), shortcuts: [
-            ("Space", L10n.string("Play / Pause")),
-            ("←", L10n.string("Step Backward")),
-            ("→", L10n.string("Step Forward")),
-            ("Shift + ←", L10n.string("Skip Backward")),
-            ("Shift + →", L10n.string("Skip Forward")),
-        ]),
-        ShortcutGroup(title: L10n.string("Tools"), shortcuts: [
-            ("V", L10n.string("Selection Tool")),
-            ("C", L10n.string("Razor Tool")),
-            ("T", L10n.string("Trim Tool")),
-            ("H", L10n.string("Hand Tool")),
-        ]),
-        ShortcutGroup(title: L10n.string("Editing"), shortcuts: [
-            ("A", L10n.string("Select Forward on Track")),
-            ("Shift + A", L10n.string("Select Forward on All Tracks")),
-            ("Cmd + K", L10n.string("Split at Playhead")),
-            ("Q", L10n.string("Ripple Trim Start to Playhead")),
-            ("W", L10n.string("Ripple Trim End to Playhead")),
-            ("[ or Opt + Q", L10n.string("Trim Start to Playhead")),
-            ("] or Opt + W", L10n.string("Trim End to Playhead")),
-            ("Backspace", L10n.string("Delete")),
-            ("Shift + Backspace", L10n.string("Ripple Delete")),
+    private static let fixedShortcuts: [ShortcutGroup] = [
+        ShortcutGroup(title: L10n.string("Mouse"), shortcuts: [
             ("Shift + Drag Edge", L10n.string("Ripple Trim")),
             ("Cmd + Drag Media", L10n.string("Ripple Insert")),
             ("Opt + Drag", L10n.string("Duplicate Clip")),
-        ]),
-        ShortcutGroup(title: L10n.string("Timeline"), shortcuts: [
             ("Shift + Drag Ruler", L10n.string("Select Range")),
             ("Drag Range Edge", L10n.string("Adjust Range")),
-            ("I", L10n.string("Mark In (Timeline or Source)")),
-            ("O", L10n.string("Mark Out (Timeline or Source)")),
-            ("Opt + X", L10n.string("Clear In and Out")),
-            ("Shift + Z", L10n.string("Zoom to Fit")),
             ("Opt + Scroll", L10n.string("Zoom to Cursor")),
             ("Pinch", L10n.string("Zoom to Cursor")),
             ("Cmd + Scroll", L10n.string("Scroll Horizontally")),
@@ -65,14 +37,26 @@ struct ShortcutsPane: View {
         ]),
     ]
 
-    private static let leftColumn = Array(allShortcuts.prefix(4))
-    private static let rightColumn = Array(allShortcuts.dropFirst(4))
+    /// Editor commands show the user's current keymap (Settings › Shortcuts).
+    private var allShortcuts: [ShortcutGroup] {
+        let store = ShortcutStore.shared
+        let commandGroups = EditorCommand.Group.allCases.map { group in
+            ShortcutGroup(title: L10n.string(key: group.title), shortcuts: EditorCommand.allCases.filter { $0.group == group }.compactMap { command in
+                let keys = store.bindings(for: command).map(\.displayString)
+                return keys.isEmpty ? nil : (keys.joined(separator: " / "), L10n.string(key: command.title))
+            })
+        }
+        return commandGroups + Self.fixedShortcuts
+    }
+
+    private var leftColumn: [ShortcutGroup] { Array(allShortcuts.prefix(5)) }
+    private var rightColumn: [ShortcutGroup] { Array(allShortcuts.dropFirst(5)) }
 
     var body: some View {
         ScrollView {
             HStack(alignment: .top, spacing: AppTheme.Spacing.xlXxl) {
-                shortcutColumn(groups: Self.leftColumn)
-                shortcutColumn(groups: Self.rightColumn)
+                shortcutColumn(groups: leftColumn)
+                shortcutColumn(groups: rightColumn)
             }
             .frame(maxWidth: AppTheme.Settings.contentMaxWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)

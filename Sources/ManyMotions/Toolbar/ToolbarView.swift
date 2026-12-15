@@ -178,15 +178,11 @@ struct ToolbarView: View {
     }
 
     private func zoomOut() {
-        setZoomScale(editor.zoomScale / Zoom.toolbarStepFactor)
+        editor.zoomTimeline(by: 1 / Zoom.toolbarStepFactor)
     }
 
     private func zoomIn() {
-        setZoomScale(editor.zoomScale * Zoom.toolbarStepFactor)
-    }
-
-    private func setZoomScale(_ zoomScale: Double) {
-        editor.zoomScale = min(Zoom.max, max(editor.minZoomScale, zoomScale))
+        editor.zoomTimeline(by: Zoom.toolbarStepFactor)
     }
 
     private func undo() {

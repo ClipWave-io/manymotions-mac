@@ -109,6 +109,10 @@ extension EditorViewModel {
 
     // MARK: - Timeline zoom
 
+    func zoomTimeline(by factor: Double) {
+        zoomScale = min(Zoom.max, max(minZoomScale, zoomScale * factor))
+    }
+
     /// Fits the whole timeline into the visible width and scrolls to its start.
     func zoomToFitTimeline() {
         zoomScale = minZoomScale
