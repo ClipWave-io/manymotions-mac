@@ -63,6 +63,8 @@ struct GenerationInput: Codable, Sendable, Equatable {
     var instrumental: Bool?
     var targetLanguage: String?
     var multilingual: Bool?
+    var mode: String?
+    var transparentBackground: Bool?
     var audioInput: String?
     /// Video-only
     var generateAudio: Bool?

@@ -101,6 +101,8 @@ struct VideoModelConfig: Identifiable, Sendable {
     var supportsPrompt: Bool { caps.supportsPrompt ?? true }
 
     var durations: [Int] { caps.durations }
+    var sourceVideoModes: [String] { caps.sourceVideoModes ?? [] }
+    var targetLanguages: [String]? { caps.targetLanguages }
     var resolutions: [String]? { caps.resolutions }
     var aspectRatios: [String] { caps.aspectRatios }
     var supportsFirstFrame: Bool { caps.supportsFirstFrame }
@@ -199,6 +201,8 @@ struct VideoGenerationParams: Encodable, Sendable {
     let referenceAudioURLs: [String]
     let generateAudio: Bool
     let draft: Bool?
+    var mode: String?
+    var targetLanguage: String?
 
     init(
         prompt: String, duration: Int, aspectRatio: String, resolution: String?,
@@ -225,13 +229,15 @@ struct VideoGenerationParams: Encodable, Sendable {
     enum CodingKeys: String, CodingKey {
         case kind, prompt, duration, sourceVideoDuration, aspectRatio, resolution, sourceVideoURL
         case startFrameURL, endFrameURL, referenceImageURLs, referenceVideoURLs
-        case referenceAudioURLs, generateAudio, draft
+        case referenceAudioURLs, generateAudio, draft, mode, targetLanguage
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode("video", forKey: .kind)
         try c.encode(prompt, forKey: .prompt)
+        try c.encodeIfPresent(mode, forKey: .mode)
+        try c.encodeIfPresent(targetLanguage, forKey: .targetLanguage)
         try c.encode(duration, forKey: .duration)
         try c.encodeIfPresent(sourceVideoDuration, forKey: .sourceVideoDuration)
         try c.encode(aspectRatio, forKey: .aspectRatio)

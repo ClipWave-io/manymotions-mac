@@ -7,9 +7,10 @@ struct ImageGenerationParams: Encodable, Sendable {
     let quality: String?
     let imageURLs: [String]
     let numImages: Int
+    var transparentBackground: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
-        case kind, prompt, aspectRatio, resolution, quality, imageURLs, numImages
+        case kind, prompt, aspectRatio, resolution, quality, imageURLs, numImages, transparentBackground
     }
 
     func encode(to encoder: Encoder) throws {
@@ -21,6 +22,7 @@ struct ImageGenerationParams: Encodable, Sendable {
         try c.encodeIfPresent(quality, forKey: .quality)
         if !imageURLs.isEmpty { try c.encode(imageURLs, forKey: .imageURLs) }
         try c.encode(numImages, forKey: .numImages)
+        try c.encodeIfPresent(transparentBackground, forKey: .transparentBackground)
     }
 }
 
@@ -43,6 +45,7 @@ struct ImageModelConfig: Identifiable, Sendable {
 
     var resolutions: [String]? { caps.resolutions }
     var aspectRatios: [String] { caps.aspectRatios }
+    var supportsTransparentBackground: Bool { caps.supportsTransparentBackground ?? false }
     var qualities: [String]? { caps.qualities }
     var supportsImageReference: Bool { caps.supportsImageReference }
     var maxImages: Int { max(1, min(4, caps.maxImages)) }

@@ -104,7 +104,7 @@ struct VideoGenerationSubmission {
                         videoRefCount: videoRefCount,
                         audioRefCount: audioRefCount
                     )
-                    return .video(VideoGenerationParams(
+                    var params = VideoGenerationParams(
                         prompt: genInput.prompt,
                         duration: genInput.duration,
                         aspectRatio: genInput.aspectRatio,
@@ -118,7 +118,10 @@ struct VideoGenerationSubmission {
                         referenceAudioURLs: urls.audioRefs,
                         generateAudio: generateAudio,
                         draft: genInput.draft
-                    ))
+                    )
+                    params.mode = genInput.mode
+                    params.targetLanguage = genInput.targetLanguage
+                    return .video(params)
                 },
                 snapshotRefs: snapshotRefs,
                 preprocessRef: nil,

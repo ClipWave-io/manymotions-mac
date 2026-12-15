@@ -13,16 +13,18 @@ struct AudioGenerationParams: Encodable, Sendable {
     var referenceImageURL: String? = nil
     var referenceAudioURLs: [String]? = nil
     var multilingual: Bool? = nil
+    var mode: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case kind, prompt, voice, lyrics, styleInstructions, instrumental, durationSeconds
-        case videoURL, sourceURL, targetLanguage, referenceImageURL, referenceAudioURLs, multilingual
+        case videoURL, sourceURL, targetLanguage, referenceImageURL, referenceAudioURLs, multilingual, mode
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode("audio", forKey: .kind)
         try c.encode(prompt, forKey: .prompt)
+        try c.encodeIfPresent(mode, forKey: .mode)
         try c.encodeIfPresent(voice, forKey: .voice)
         try c.encodeIfPresent(lyrics, forKey: .lyrics)
         try c.encodeIfPresent(styleInstructions, forKey: .styleInstructions)
@@ -108,6 +110,7 @@ struct AudioModelConfig: Identifiable, Sendable {
     var minSeconds: Int { caps.minSeconds ?? 1 }
     var maxSeconds: Int { caps.maxSeconds ?? 600 }
     var targetLanguages: [String]? { caps.targetLanguages }
+    var modes: [String] { caps.modes ?? [] }
     var defaultTargetLanguage: String? { caps.defaultTargetLanguage }
     var acceptsSourceMedia: Bool { inputs.contains(.audio) || inputs.contains(.video) }
     var usesSourceURL: Bool { category == .cleanup || category == .dubbing }

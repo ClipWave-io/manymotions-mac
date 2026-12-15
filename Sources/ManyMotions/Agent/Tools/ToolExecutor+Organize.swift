@@ -50,6 +50,10 @@ extension ToolExecutor {
         if let path = args.string("folder") {
             return try resolveOrCreateFolder(path: path, editor: editor).id
         }
+        // A label groups generations by giving them one shared folder.
+        if let label = args.string("label")?.replacingOccurrences(of: "/", with: "-").trimmingCharacters(in: .whitespaces), !label.isEmpty {
+            return try resolveOrCreateFolder(path: label, editor: editor).id
+        }
         return fallbackReferences.last?.folderId
     }
 

@@ -1314,6 +1314,10 @@ enum ToolDefinitions {
             description: "Starts an async AI video generation. Returns a placeholder asset ID immediately; generation runs in the background and the asset becomes usable in add_clips once ready. Costs real money and is not undoable.",
             inputSchema: objectSchema(
                 properties: [
+                    "dryRun": ["type": "boolean", "description": "Validate and resolve the request and return its estimated credit cost without generating, rendering, uploading, creating assets or folders, or editing the timeline. Needs no sign-in."],
+                    "label": ["type": "string", "description": "Groups this generation with others sharing the label, e.g. 'opening concepts': they land together in a media folder of that name. Use a new label for each step; omit for a single generation."],
+                    "mode": ["type": "string", "description": "A source-video mode from list_models (sourceVideoModes), e.g. edit keeps the source length and extend appends duration seconds. Needs sourceVideoMediaRef."],
+                    "targetLanguage": ["type": "string", "description": "Required for dubbing models (list_models reports targetLanguages): ISO language code such as es, fr, or ja. The speech in sourceVideoMediaRef is translated and lip-synced."],
                     "prompt": ["type": "string", "description": "Text description of the video to generate. Optional for transforms such as lip sync that do not use a prompt."],
                     "name": ["type": "string", "description": "Display name for the asset in the media library. Defaults to first 30 chars of prompt."],
                     "model": ["type": "string", "description": "Model ID (e.g. 'veo3.1-fast'). Use list_models to see options. Defaults to first available model."],
@@ -1338,6 +1342,9 @@ enum ToolDefinitions {
             description: "Starts an async AI image generation. Returns a placeholder asset ID immediately; generation runs in the background. Costs real money and is not undoable.",
             inputSchema: objectSchema(
                 properties: [
+                    "dryRun": ["type": "boolean", "description": "Validate and resolve the request and return its estimated credit cost without generating, rendering, uploading, creating assets or folders, or editing the timeline. Needs no sign-in."],
+                    "label": ["type": "string", "description": "Groups this generation with others sharing the label, e.g. 'opening concepts': they land together in a media folder of that name. Use a new label for each step; omit for a single generation."],
+                    "transparentBackground": ["type": "boolean", "description": "Return a PNG with a transparent background for overlays, logos, stickers, or cutouts. Only for models list_models reports with supportsTransparentBackground; others refuse it."],
                     "prompt": ["type": "string", "description": "Text description of the image to generate"],
                     "name": ["type": "string", "description": "Display name for the asset in the media library. Defaults to first 30 chars of prompt."],
                     "model": ["type": "string", "description": "Model ID (e.g. 'nano-banana-pro'). Use list_models to see options. Defaults to first available model."],
@@ -1355,6 +1362,10 @@ enum ToolDefinitions {
             description: "Starts an async AI audio generation or transformation. Returns a placeholder asset ID immediately; the asset appears in get_media and becomes usable in add_clips once ready. TTS converts text into speech. Generative audio models create dialogue, music, or sound effects from a prompt, video, or supported image/audio references. Voice Cleanup isolates speech from background audio. Dubbing translates source speech while preserving speaker delivery; pass targetLanguage. For models whose inputs include audio or video, provide sourceMediaRef. Video-to-audio scoring models also accept videoSourceStartFrame+videoSourceEndFrame and place the result on the timeline automatically. Other results land in the media library for placement with add_clips. Use list_models with type='audio' to inspect inputs, category, voices, reference caps, and limits. Costs real money and is not undoable.",
             inputSchema: objectSchema(
                 properties: [
+                    "dryRun": ["type": "boolean", "description": "Validate and resolve the request and return its estimated credit cost without generating, rendering, uploading, creating assets or folders, or editing the timeline. Needs no sign-in."],
+                    "label": ["type": "string", "description": "Groups this generation with others sharing the label, e.g. 'opening concepts': they land together in a media folder of that name. Use a new label for each step; omit for a single generation."],
+                    "mode": ["type": "string", "description": "A model mode from list_models (modes), e.g. stem-separation."],
+                    "sourceClipId": ["type": "string", "description": "Stem separation only: a clip on the timeline to separate into voice, music, and effects instead of sourceMediaRef. Reports clearly when no catalog model offers stem separation."],
                     "prompt": ["type": "string", "description": "Required for text-driven models. TTS uses it as spoken text; generative audio models use it as the scene, music, or sound description. Omit for Voice Cleanup and Dubbing."],
                     "name": ["type": "string", "description": "Display name for the asset in the media library. Defaults to first 30 chars of prompt."],
                     "model": ["type": "string", "description": "Model ID. Use list_models with type='audio' to see options and their 'inputs'. Defaults to the first model."],
@@ -1381,6 +1392,7 @@ enum ToolDefinitions {
             description: "Enhances an existing video or image with an AI upscaler. It can change resolution, interpolate video frame rate, or apply model-specific restoration settings. Returns a placeholder asset ID immediately; the result appears in get_media once ready. Call list_models with type='upscale' first and use its exact setting IDs and values. Costs real money and is not undoable.",
             inputSchema: objectSchema(
                 properties: [
+                    "dryRun": ["type": "boolean", "description": "Validate and resolve the request and return its estimated credit cost without generating, rendering, uploading, creating assets or folders, or editing the timeline. Needs no sign-in."],
                     "mediaRef": ["type": "string", "description": "ID of the video or image asset to upscale"],
                     "model": ["type": "string", "description": "Upscaler model ID (e.g. 'bytedance-upscaler', 'seedvr-image-upscaler'). Defaults to the first model that supports the asset's type."],
                     "sourceClipId": ["type": "string", "description": "Optional. Video clip id (from get_timeline) referencing mediaRef. When set and the clip is trimmed, only the clip's visible range is upscaled, not the full source."],

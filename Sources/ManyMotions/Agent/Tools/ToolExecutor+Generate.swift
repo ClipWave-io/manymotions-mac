@@ -34,12 +34,7 @@ extension ToolExecutor {
 
     func generate(_ editor: EditorViewModel, _ args: [String: Any], type: ClipType) throws -> ToolResult {
         let prompt = args["prompt"] == nil ? "" : try args.requireString("prompt")
-        guard AccountService.shared.isSignedIn else {
-            throw ToolError("Generation requires signing in to ManyMotions. Tell the user to sign in.")
-        }
-        guard AccountService.shared.hasCredits else {
-            throw ToolError("Out of credits. Tell the user to add credits or subscribe to keep generating.")
-        }
+        try requireGenerationAccess(args)
         switch type {
         case .sequence:
             throw ToolError("Cannot generate a sequence. Sequences are timelines.")
@@ -136,13 +131,19 @@ extension ToolExecutor {
             ) {
             throw ToolError(error)
         }
-        let genInput = GenerationInput(
+        var genInput = GenerationInput(
             prompt: prompt, model: model.id,
             duration: duration,
             aspectRatio: aspectRatio, resolution: resolution,
             draft: draft,
             usesSourceVideo: true
         )
+        genInput.mode = try sourceVideoMode(args, model: model)
+        genInput.targetLanguage = try dubbingLanguage(args, model: model)
+        if let quote = dryRunQuote(args, model: model.displayName, credits: CostEstimator.cost(for: genInput),
+                                   details: ["durationSeconds": duration, "source": sourceAsset.name]) {
+            return quote
+        }
         let placeholderId = VideoGenerationSubmission.make(
             genInput: genInput,
             model: model,
@@ -152,7 +153,7 @@ extension ToolExecutor {
                 : sourceVideoDuration,
             trimmedSourceOverride: trimmed,
             name: args.string("name"),
-            folderId: sourceAsset.folderId,
+            folderId: try resolveFolder(args, editor: editor, fallbackReferences: [sourceAsset]),
             generateAudio: true
         ).submit(
             service: editor.generationService,
@@ -218,6 +219,13 @@ extension ToolExecutor {
             draft: draft
         )
 
+        guard args["mode"] == nil, args["targetLanguage"] == nil else {
+            throw ToolError("mode and targetLanguage need a source video (sourceVideoMediaRef) on a model that lists them.")
+        }
+        if let quote = dryRunQuote(args, model: model.displayName, credits: CostEstimator.cost(for: genInput),
+                                   details: ["durationSeconds": duration, "aspectRatio": aspectRatio]) {
+            return quote
+        }
         let folderId = try resolveFolder(
             args, editor: editor, fallbackReferences: inputAssets.textToVideoReferences
         )
@@ -280,10 +288,20 @@ extension ToolExecutor {
             return a
         }
 
-        let genInput = GenerationInput(
+        var genInput = GenerationInput(
             prompt: prompt, model: modelId, duration: 0,
             aspectRatio: aspectRatio, resolution: resolution, quality: quality
         )
+        if args.bool("transparentBackground") == true {
+            guard model.supportsTransparentBackground else {
+                throw ToolError("Model '\(model.id)' can't render a transparent background; pick one list_models reports with supportsTransparentBackground.")
+            }
+            genInput.transparentBackground = true
+        }
+        if let quote = dryRunQuote(args, model: model.displayName, credits: CostEstimator.cost(for: genInput),
+                                   details: ["aspectRatio": aspectRatio]) {
+            return quote
+        }
         let folderId = try resolveFolder(args, editor: editor, fallbackReferences: refs)
         let placeholderId = ImageGenerationSubmission.make(
             genInput: genInput,
@@ -300,11 +318,9 @@ extension ToolExecutor {
     }
 
     func generateAudio(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
-        guard AccountService.shared.isSignedIn else {
-            throw ToolError("Generation requires signing in to ManyMotions. Tell the user to sign in.")
-        }
-        guard AccountService.shared.hasCredits else {
-            throw ToolError("Out of credits. Tell the user to add credits or subscribe to keep generating.")
+        try requireGenerationAccess(args)
+        if args["sourceClipId"] != nil {
+            return try separateStems(editor, args)
         }
         let modelId = try args.string("model") ?? defaultModelId(
             AudioModelConfig.allModels.map { (id: $0.id, paidOnly: $0.paidOnly) }, kind: "audio")
@@ -361,22 +377,24 @@ extension ToolExecutor {
             if let err = model.validate(spanSeconds: Double(end - start) / Double(max(1, editor.timeline.fps))) {
                 throw ToolError(err)
             }
-            let mp4 = try await TimelineRenderer.render(
-                timeline: editor.timeline, resolver: editor.mediaResolver,
-                resolveTimeline: editor.timelineResolver(),
-                missingMediaRefs: editor.missingMediaRefs,
-                startFrame: start, frameCount: end - start,
-                shortSide: 240, includeAudio: false,
-                preset: AVAssetExportPresetLowQuality
-            )
-            defer { try? FileManager.default.removeItem(at: mp4) }
-            videoURL = try await GenerationBackend.uploadReference(fileURL: mp4, contentType: "video/mp4").url
             spanSeconds = Double(end - start) / Double(max(1, editor.timeline.fps))
             placementStartFrame = start
+            if args.bool("dryRun") != true {
+                let mp4 = try await TimelineRenderer.render(
+                    timeline: editor.timeline, resolver: editor.mediaResolver,
+                    resolveTimeline: editor.timelineResolver(),
+                    missingMediaRefs: editor.missingMediaRefs,
+                    startFrame: start, frameCount: end - start,
+                    shortSide: 240, includeAudio: false,
+                    preset: AVAssetExportPresetLowQuality
+                )
+                defer { try? FileManager.default.removeItem(at: mp4) }
+                videoURL = try await GenerationBackend.uploadReference(fileURL: mp4, contentType: "video/mp4").url
+            }
         }
 
         if model.acceptsSourceMedia && !model.inputs.contains(.text)
-            && sourceAsset == nil && videoURL == nil {
+            && sourceAsset == nil && videoURL == nil && placementStartFrame == nil {
             throw ToolError("Model '\(model.id)' needs source media. Provide sourceMediaRef.")
         }
 
@@ -386,7 +404,7 @@ extension ToolExecutor {
         let durationSeconds = model.usesSourceURL
             ? sourceDurationSeconds
             : (requestedDurationSeconds ?? sourceDurationSeconds)
-        let params = AudioGenerationParams(
+        var params = AudioGenerationParams(
             prompt: prompt,
             voice: model.voices != nil ? (args.string("voice") ?? model.defaultVoice) : nil,
             lyrics: model.supportsLyrics ? args.string("lyrics") : nil,
@@ -400,8 +418,15 @@ extension ToolExecutor {
             multilingual: model.supportsMultilingual
                 ? (args.bool("multilingual") ?? false) : nil
         )
+        params.mode = try audioMode(args, model: model)
         if let err = model.validate(params: params) {
             throw ToolError(err)
+        }
+        if let quote = dryRunQuote(args, model: model.displayName,
+                                   credits: CostEstimator.audioCost(model: model, prompt: prompt, durationSeconds: durationSeconds,
+                                                                    input: sourceAsset.map { $0.type == .video ? .video : .audio }),
+                                   details: ["durationSeconds": durationSeconds as Any]) {
+            return quote
         }
 
         var genInput = GenerationInput(
@@ -417,6 +442,7 @@ extension ToolExecutor {
             targetLanguage: params.targetLanguage,
             multilingual: params.multilingual
         )
+        genInput.mode = params.mode
         if let sourceAsset {
             genInput.audioInput = sourceAsset.type == .video
                 ? AudioModelConfig.Input.video.rawValue
@@ -486,12 +512,7 @@ extension ToolExecutor {
         guard asset.type != .video || asset.sourceFPS != nil else {
             throw ToolError("Source FPS is not available yet. Poll get_media until the asset is ready.")
         }
-        guard AccountService.shared.isSignedIn else {
-            throw ToolError("Upscale requires signing in to ManyMotions. Tell the user to sign in.")
-        }
-        guard AccountService.shared.hasCredits else {
-            throw ToolError("Out of credits. Tell the user to add credits or subscribe to keep generating.")
-        }
+        try requireGenerationAccess(args)
 
         let available = UpscaleModelConfig.models(for: asset.type)
         let model: UpscaleModelConfig
@@ -516,6 +537,12 @@ extension ToolExecutor {
 
         let settings = try resolvedUpscaleSettings(args["settings"], model: model, source: asset)
         let trimmed = try trimmedSource(args, editor: editor, source: asset)
+        if let quote = dryRunQuote(args, model: model.displayName, credits: CostEstimator.upscaleCost(
+            model: model, durationSeconds: max(1, Int((trimmed?.durationSeconds ?? asset.duration).rounded(.up))),
+            settings: settings, sourceWidth: asset.sourceWidth, sourceHeight: asset.sourceHeight, sourceFPS: asset.sourceFPS
+        ), details: ["source": asset.name]) {
+            return quote
+        }
         guard let placeholderId = EditSubmitter.submitUpscale(
             asset: asset, model: model, editor: editor, settings: settings, trimmedSource: trimmed
         ) else {
@@ -658,6 +685,8 @@ extension ToolExecutor {
                 info["draftEnhanceCreditsPerSecond"] = enhanceRate
             }
         }
+        if !m.sourceVideoModes.isEmpty { info["sourceVideoModes"] = m.sourceVideoModes }
+        if let languages = m.targetLanguages { info["targetLanguages"] = languages }
         return info
     }
 
@@ -670,6 +699,7 @@ extension ToolExecutor {
         if includeType { info["type"] = "image" }
         if let r = m.resolutions { info["resolutions"] = r }
         if let q = m.qualities { info["qualities"] = q }
+        if m.supportsTransparentBackground { info["supportsTransparentBackground"] = true }
         return info
     }
 
@@ -709,6 +739,7 @@ extension ToolExecutor {
         if let targetLanguages = m.targetLanguages {
             info["targetLanguages"] = targetLanguages
         }
+        if !m.modes.isEmpty { info["modes"] = m.modes }
         return info
     }
 

@@ -266,6 +266,10 @@ struct VideoCaps: Decodable, Sendable {
     let draftEnhanceCreditsPerSecond: Double?
     let sourceVideoCreditsPerSecond: [String: Double]?
     let sourceVideoDraftCreditsPerSecond: Double?
+    /// Source-video modes such as edit (keep length) and extend (append duration).
+    let sourceVideoModes: [String]?
+    /// Dubbing models: languages the source speech can be translated into.
+    let targetLanguages: [String]?
 }
 
 enum SourceVideoResolution: String, Decodable, Sendable {
@@ -282,6 +286,7 @@ struct ImageCaps: Decodable, Sendable {
     let qualities: [String]?
     let supportsImageReference: Bool
     let maxImages: Int
+    let supportsTransparentBackground: Bool?
 }
 
 struct AudioCaps: Decodable, Sendable {
@@ -306,6 +311,8 @@ struct AudioCaps: Decodable, Sendable {
     let maxSeconds: Int?
     let targetLanguages: [String]?
     let defaultTargetLanguage: String?
+    /// Alternative modes of one model, e.g. stem-separation.
+    let modes: [String]?
 }
 
 struct AudioDurationRange: Decodable, Sendable {
