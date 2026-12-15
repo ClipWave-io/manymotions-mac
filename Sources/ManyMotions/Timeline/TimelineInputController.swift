@@ -14,6 +14,7 @@ final class TimelineInputController {
     private var scrubWasPlaying = false
     private var playheadAutoScrollTimer: Timer?
     private var playheadAutoScrollWindowPoint: NSPoint?
+    private var handPan: (windowPoint: NSPoint, scrollOrigin: NSPoint)?
 
     private enum TimelineRangeEdge {
         case start
@@ -38,6 +39,22 @@ final class TimelineInputController {
     init(editor: EditorViewModel, view: TimelineView) {
         self.editor = editor
         self.view = view
+    }
+
+    /// Hand tool: the content follows the pointer, clamped to the document.
+    private func panTimeline(from pan: (windowPoint: NSPoint, scrollOrigin: NSPoint), to windowPoint: NSPoint) {
+        guard let scrollView = view.enclosingScrollView else { return }
+        let clipView = scrollView.contentView
+        let dx = windowPoint.x - pan.windowPoint.x
+        let dy = windowPoint.y - pan.windowPoint.y
+        let maxX = max(0, view.frame.width - clipView.bounds.width)
+        let maxY = max(0, view.frame.height - clipView.bounds.height)
+        let target = NSPoint(
+            x: min(maxX, max(0, pan.scrollOrigin.x - dx)),
+            y: min(maxY, max(0, pan.scrollOrigin.y + (view.isFlipped ? dy : -dy)))
+        )
+        clipView.scroll(to: target)
+        scrollView.reflectScrolledClipView(clipView)
     }
 
     // MARK: - Mouse down
@@ -117,6 +134,11 @@ final class TimelineInputController {
 
         if editor.activePreviewTab != .timeline {
             editor.selectPreviewTab(id: PreviewTab.timeline.id)
+        }
+        if editor.toolMode == .hand, let clipView = view.enclosingScrollView?.contentView {
+            handPan = (event.locationInWindow, clipView.bounds.origin)
+            NSCursor.closedHand.set()
+            return
         }
         if let marker = TimelineMarkerRenderer.marker(
             at: point,
@@ -370,6 +392,10 @@ final class TimelineInputController {
     // MARK: - Mouse dragged
 
     func mouseDragged(with event: NSEvent, geometry: TimelineGeometry) {
+        if let pan = handPan {
+            panTimeline(from: pan, to: event.locationInWindow)
+            return
+        }
         if case .scrubPlayhead = dragState {
             continuePlayheadScrub(windowPoint: event.locationInWindow)
             return
@@ -667,6 +693,11 @@ final class TimelineInputController {
     // MARK: - Mouse up
 
     func mouseUp(with event: NSEvent, geometry: TimelineGeometry) {
+        if handPan != nil {
+            handPan = nil
+            NSCursor.openHand.set()
+            return
+        }
         stopPlayheadAutoScroll()
         var finalDirtyRect: NSRect?
 
@@ -842,6 +873,10 @@ final class TimelineInputController {
     // MARK: - Mouse moved (cursor updates)
 
     func mouseMoved(with event: NSEvent, geometry: TimelineGeometry) {
+        if editor.toolMode == .hand {
+            NSCursor.openHand.set()
+            return
+        }
         let point = view.convert(event.locationInWindow, from: nil)
         let scrollOffsetY = view.enclosingScrollView?.contentView.bounds.origin.y ?? 0
 

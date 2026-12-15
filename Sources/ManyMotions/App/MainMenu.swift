@@ -92,12 +92,20 @@ enum MainMenuBuilder {
         splitItem.keyEquivalentModifierMask = [.command]
         menu.addItem(splitItem)
 
+        let rippleTrimStartItem = NSMenuItem(title: L10n.string("Ripple Trim Start to Playhead"), action: #selector(EditorActions.rippleTrimStartToPlayhead(_:)), keyEquivalent: "q")
+        rippleTrimStartItem.keyEquivalentModifierMask = []
+        menu.addItem(rippleTrimStartItem)
+
+        let rippleTrimEndItem = NSMenuItem(title: L10n.string("Ripple Trim End to Playhead"), action: #selector(EditorActions.rippleTrimEndToPlayhead(_:)), keyEquivalent: "w")
+        rippleTrimEndItem.keyEquivalentModifierMask = []
+        menu.addItem(rippleTrimEndItem)
+
         let trimStartItem = NSMenuItem(title: L10n.string("Trim Start to Playhead"), action: #selector(EditorActions.trimStartToPlayhead(_:)), keyEquivalent: "q")
-        trimStartItem.keyEquivalentModifierMask = []
+        trimStartItem.keyEquivalentModifierMask = [.option]
         menu.addItem(trimStartItem)
 
         let trimEndItem = NSMenuItem(title: L10n.string("Trim End to Playhead"), action: #selector(EditorActions.trimEndToPlayhead(_:)), keyEquivalent: "w")
-        trimEndItem.keyEquivalentModifierMask = []
+        trimEndItem.keyEquivalentModifierMask = [.option]
         menu.addItem(trimEndItem)
 
         menu.addItem(.separator())
@@ -143,6 +151,12 @@ enum MainMenuBuilder {
         let maximizeItem = NSMenuItem(title: L10n.string("Maximize Focused Panel"), action: #selector(EditorActions.toggleMaximizePanel(_:)), keyEquivalent: "`")
         maximizeItem.keyEquivalentModifierMask = []
         menu.addItem(maximizeItem)
+
+        menu.addItem(.separator())
+
+        let zoomFitItem = NSMenuItem(title: L10n.string("Zoom Timeline to Fit"), action: #selector(EditorActions.zoomTimelineToFit(_:)), keyEquivalent: "z")
+        zoomFitItem.keyEquivalentModifierMask = [.shift]
+        menu.addItem(zoomFitItem)
 
         menu.addItem(.separator())
         menu.addItem(layoutSubmenuItem())
@@ -193,6 +207,9 @@ enum MainMenuBuilder {
     func splitAtPlayhead(_ sender: Any?)
     func trimStartToPlayhead(_ sender: Any?)
     func trimEndToPlayhead(_ sender: Any?)
+    func rippleTrimStartToPlayhead(_ sender: Any?)
+    func rippleTrimEndToPlayhead(_ sender: Any?)
+    func zoomTimelineToFit(_ sender: Any?)
     func selectForwardOnTrack(_ sender: Any?)
     func selectForwardOnAllTracks(_ sender: Any?)
     func deleteSelectedClips(_ sender: Any?)

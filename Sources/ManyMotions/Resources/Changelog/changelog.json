@@ -12,7 +12,11 @@
             "Smooth Slow Motion renders interpolated in-between frames on Apple silicon so slowed footage plays smoothly.",
             "Curved text: bend titles into an arch or a dip with the Curve control.",
             "X/Y tilt for video, image, and nested-timeline clips, with keyframes. Text tilt is now keyframeable too.",
-            "Timeline History: every edit is snapshotted; browse and restore any snapshot from the toolbar, and save named snapshots. The Agent can list, create, and restore snapshots too."
+            "Timeline History: every edit is snapshotted; browse and restore any snapshot from the toolbar, and save named snapshots. The Agent can list, create, and restore snapshots too.",
+            "Q and W ripple trim the clip under the playhead; Option-Q and Option-W trim and leave a gap.",
+            "Mark In and Out in the viewer for source media, then drag the marked range to the timeline.",
+            "Skim the viewer's scrub bar to preview frames without moving the playhead.",
+            "1.25× playback speed, a Hand tool (H) to pan the timeline, and Zoom to Fit (Shift-Z)."
           ]
         }
       ]

@@ -28,14 +28,15 @@ struct ToolbarView: View {
                 toolModeButton("cursorarrow", mode: .pointer, help: L10n.string("Pointer (V)"))
                 toolModeButton("scissors", mode: .razor, help: L10n.string("Razor (C)"))
                 toolModeButton("arrow.left.and.right", mode: .trim, help: L10n.string("Trim (T)"))
+                toolModeButton("hand.raised", mode: .hand, help: L10n.string("Hand (H)"))
             }
 
             toolbarDivider
 
             HStack(spacing: AppTheme.Spacing.md) {
                 toolbarButton("square.split.2x1", help: L10n.string("Split at Playhead (⌘K)"), action: editor.splitAtPlayhead)
-                bracketButton("[", help: L10n.string("Trim Start to Playhead (Q)"), action: editor.trimStartToPlayhead)
-                bracketButton("]", help: L10n.string("Trim End to Playhead (W)"), action: editor.trimEndToPlayhead)
+                bracketButton("[", help: L10n.string("Ripple Trim Start to Playhead (Q)"), action: editor.rippleTrimStartToPlayhead)
+                bracketButton("]", help: L10n.string("Ripple Trim End to Playhead (W)"), action: editor.rippleTrimEndToPlayhead)
             }
 
             toolbarDivider
@@ -49,6 +50,12 @@ struct ToolbarView: View {
 
             // Zoom
             HStack(spacing: AppTheme.Spacing.xs) {
+                zoomButton(
+                    "arrow.left.and.right.square",
+                    help: L10n.string("Zoom to Fit (⇧Z)"),
+                    isDisabled: editor.zoomScale <= editor.minZoomScale,
+                    action: editor.zoomToFitTimeline
+                )
                 zoomButton(
                     "minus.magnifyingglass",
                     help: L10n.string("Zoom Out"),

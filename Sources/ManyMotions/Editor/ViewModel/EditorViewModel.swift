@@ -145,6 +145,8 @@ final class EditorViewModel {
     var isMarqueeSelecting: Bool = false
     var selectedGap: GapSelection?
     var selectedTimelineRange: TimelineRangeSelection?
+    /// In/out marks per source asset in the viewer, in project frames.
+    var sourceMarks: [String: SourceMarks] = [:]
     var selectedTimelineMarkerIds: Set<String> = []
     var timelineMarkerPreview: TimelineMarker?
     var selectedMediaAssetIds: Set<String> = []

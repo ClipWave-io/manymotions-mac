@@ -2,6 +2,7 @@ enum PreviewPlaybackRate: Float, CaseIterable, Sendable {
     case half = 0.5
     case threeQuarters = 0.75
     case normal = 1
+    case oneAndQuarter = 1.25
     case oneAndHalf = 1.5
     case double = 2
     case quadruple = 4
@@ -12,6 +13,7 @@ enum PreviewPlaybackRate: Float, CaseIterable, Sendable {
         case .half: "0.5×"
         case .threeQuarters: "0.75×"
         case .normal: "1×"
+        case .oneAndQuarter: "1.25×"
         case .oneAndHalf: "1.5×"
         case .double: "2×"
         case .quadruple: "4×"
@@ -21,7 +23,7 @@ enum PreviewPlaybackRate: Float, CaseIterable, Sendable {
 
     var allowsAudioMetering: Bool {
         switch self {
-        case .half, .threeQuarters, .normal, .oneAndHalf, .double: true
+        case .half, .threeQuarters, .normal, .oneAndQuarter, .oneAndHalf, .double: true
         case .quadruple, .tenfold: false
         }
     }

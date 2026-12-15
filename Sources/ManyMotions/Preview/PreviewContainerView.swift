@@ -163,6 +163,9 @@ struct PreviewContainerView: View {
 
     private func accessoryButtons(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
+            if let assetId = editor.activeSourceAssetId {
+                sourceMarkButtons(assetId: assetId)
+            }
             if isTimeline || editor.activePreviewTab.clipType == .video {
                 captureFrameButton
             }
@@ -183,6 +186,43 @@ struct PreviewContainerView: View {
             }
         }
         .fixedSize()
+    }
+
+    // MARK: - Source marks
+
+    @ViewBuilder
+    private func sourceMarkButtons(assetId: String) -> some View {
+        transportIconButton("arrow.right.to.line", help: L10n.string("Mark In (I)")) { editor.markSourceIn() }
+        transportIconButton("arrow.left.to.line", help: L10n.string("Mark Out (O)")) { editor.markSourceOut() }
+        if let segment = editor.markedSourceSegment(assetId: assetId) {
+            HStack(spacing: AppTheme.Spacing.xxs) {
+                Image(systemName: "film")
+                Text(verbatim: formatTimecode(
+                    frame: Int(((segment.upperBound - segment.lowerBound) * Double(editor.timeline.fps)).rounded()),
+                    fps: editor.timeline.fps
+                ))
+                .monospacedDigit()
+            }
+            .font(.system(size: AppTheme.FontSize.xs))
+            .foregroundStyle(AppTheme.Accent.primary)
+            .padding(.horizontal, AppTheme.Spacing.sm)
+            .frame(height: AppTheme.IconSize.mdLg)
+            .background(Capsule().fill(AppTheme.Accent.primary.opacity(AppTheme.Opacity.muted)))
+            .draggable(MediaTab.assetDragString(forAssetId: assetId, segment: segment))
+            .help(L10n.string("Drag the marked range to the timeline"))
+        }
+    }
+
+    private func transportIconButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: AppTheme.FontSize.sm))
+                .foregroundStyle(AppTheme.Text.secondaryColor)
+                .frame(width: AppTheme.IconSize.mdLg, height: AppTheme.IconSize.mdLg)
+                .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 
     // MARK: - Image settings bar
@@ -794,6 +834,7 @@ struct PreviewContainerView: View {
     @State private var isScrubbing = false
     @State private var isScrubHovered = false
     @State private var scrubWasPlaying = false
+    @State private var isSkimming = false
 
     private var scrubBar: some View {
         let duration = durationFrames
@@ -806,6 +847,16 @@ struct PreviewContainerView: View {
                 Capsule()
                     .fill(AppTheme.Interaction.fill(AppTheme.Opacity.soft))
                     .frame(height: barHeight)
+                if let assetId = editor.activeSourceAssetId,
+                   let range = editor.sourceMarks[assetId]?.range(durationFrames: duration), duration > 0 {
+                    Capsule()
+                        .fill(AppTheme.Accent.primary.opacity(AppTheme.Opacity.medium))
+                        .frame(
+                            width: max(AppTheme.BorderWidth.thick, geo.size.width * CGFloat(range.count) / CGFloat(duration)),
+                            height: barHeight + AppTheme.Spacing.xs
+                        )
+                        .offset(x: geo.size.width * CGFloat(range.lowerBound) / CGFloat(duration))
+                }
                 PreviewScrubProgress(
                     isTimeline: isTimeline,
                     durationFrames: duration,
@@ -824,6 +875,19 @@ struct PreviewContainerView: View {
                     NSCursor.pointingHand.push()
                 } else {
                     NSCursor.pop()
+                }
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    guard !isScrubbing, !editor.isPlaying else { return }
+                    isSkimming = true
+                    seekTo(
+                        scrubFrame(locationX: location.x, width: geo.size.width, durationFrames: duration),
+                        mode: .interactiveScrub
+                    )
+                case .ended:
+                    endSkim()
                 }
             }
             .gesture(
@@ -861,6 +925,7 @@ struct PreviewContainerView: View {
             if isScrubbing {
                 finishScrub(at: playheadFrame)
             }
+            endSkim()
         }
     }
 
@@ -874,7 +939,16 @@ struct PreviewContainerView: View {
         editor.activePreviewDurationFrames
     }
 
+    /// Skimming previews frames under the pointer; leaving the bar returns to the committed playhead.
+    private func endSkim() {
+        guard isSkimming else { return }
+        isSkimming = false
+        guard !isScrubbing else { return }
+        seekTo(isTimeline ? editor.currentFrame : editor.sourcePlayheadFrame, mode: .exact)
+    }
+
     private func beginScrubIfNeeded() {
+        isSkimming = false
         guard !isScrubbing else { return }
         scrubWasPlaying = editor.isPlaying
         if scrubWasPlaying { editor.pause() }

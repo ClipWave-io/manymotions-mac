@@ -6,11 +6,12 @@ import Testing
 @MainActor
 struct PreviewPlaybackRateTests {
     @Test func presetsMatchReviewSpeeds() {
-        #expect(PreviewPlaybackRate.allCases.map(\.rawValue) == [0.5, 0.75, 1, 1.5, 2, 4, 10])
+        #expect(PreviewPlaybackRate.allCases.map(\.rawValue) == [0.5, 0.75, 1, 1.25, 1.5, 2, 4, 10])
         #expect(PreviewPlaybackRate.allCases.map(\.label) == [
             "0.5×",
             "0.75×",
             "1×",
+            "1.25×",
             "1.5×",
             "2×",
             "4×",
@@ -36,6 +37,7 @@ struct PreviewPlaybackRateTests {
             .half,
             .threeQuarters,
             .normal,
+            .oneAndQuarter,
             .oneAndHalf,
             .double,
         ])

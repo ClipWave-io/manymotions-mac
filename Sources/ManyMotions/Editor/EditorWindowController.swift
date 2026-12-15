@@ -157,16 +157,42 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             }
             return false
 
+        case 4: // H key
+            if mods.intersection([.command, .option, .control]).isEmpty {
+                editorViewModel.toolMode = .hand
+                return true
+            }
+            return false
+
         case 34: // I key
             if rangeMarkShortcut {
-                editorViewModel.markTimelineRangeStart()
+                if editorViewModel.activeSourceAssetId != nil {
+                    editorViewModel.markSourceIn()
+                } else {
+                    editorViewModel.markTimelineRangeStart()
+                }
                 return true
             }
             return false
 
         case 31: // O key
             if rangeMarkShortcut {
-                editorViewModel.markTimelineRangeEnd()
+                if editorViewModel.activeSourceAssetId != nil {
+                    editorViewModel.markSourceOut()
+                } else {
+                    editorViewModel.markTimelineRangeEnd()
+                }
+                return true
+            }
+            return false
+
+        case 7: // X key — Option+X clears in/out
+            if mods.intersection([.command, .control, .shift]).isEmpty, mods.contains(.option) {
+                if editorViewModel.activeSourceAssetId != nil {
+                    editorViewModel.clearSourceMarks()
+                } else {
+                    editorViewModel.clearTimelineRange()
+                }
                 return true
             }
             return false
@@ -291,6 +317,9 @@ extension EditorWindowController: EditorActions {
     @objc func splitAtPlayhead(_ sender: Any?) { editorViewModel.splitAtPlayhead() }
     @objc func trimStartToPlayhead(_ sender: Any?) { editorViewModel.trimStartToPlayhead() }
     @objc func trimEndToPlayhead(_ sender: Any?) { editorViewModel.trimEndToPlayhead() }
+    @objc func rippleTrimStartToPlayhead(_ sender: Any?) { editorViewModel.rippleTrimStartToPlayhead() }
+    @objc func rippleTrimEndToPlayhead(_ sender: Any?) { editorViewModel.rippleTrimEndToPlayhead() }
+    @objc func zoomTimelineToFit(_ sender: Any?) { editorViewModel.zoomToFitTimeline() }
     @objc func selectForwardOnTrack(_ sender: Any?) { editorViewModel.selectForwardFromCurrentSelection(scope: .track) }
     @objc func selectForwardOnAllTracks(_ sender: Any?) { editorViewModel.selectForwardFromCurrentSelection(scope: .allTracks) }
     @objc func deleteSelectedClips(_ sender: Any?) { editorViewModel.deleteSelectedClips() }
