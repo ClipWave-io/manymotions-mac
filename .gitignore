@@ -39,3 +39,4 @@ models/*/convert*.log
 AUDIO_SUITE_*
 # Release artifacts (scripts/release.sh)
 dist/
+docs/parity/reference/
