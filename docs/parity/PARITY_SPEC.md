@@ -16,9 +16,9 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 | `manage_snapshots` (we have manage_history — align) | ✅ batch 3 |
 | `manage_comments` (threads on markers, agent reply/resolve, Send to Agent) | ✅ batch 3 |
 | `detect_scenes` (+ Split into Scenes) | ✅ batch 3 |
-| `get_skills` / `save_skill` (Templates) | ⬜ |
-| `get_assets` / `manage_assets` (shared Assets library, any file type) | ⬜ |
-| `search_voices` (ElevenLabs voice library search/preview) | ⬜ |
+| `get_skills` / `save_skill` (Templates) | ✅ batch 3b |
+| `get_assets` / `manage_assets` (shared Assets library, any file type) | ✅ batch 3b |
+| `search_voices` (ElevenLabs voice library search/preview) | ✅ batch 3b (GET /voices; previewUrl, no in-app player yet) |
 | `get_account` / `manage_account` / `get_usage` (credits, usage dashboard) | ✅ batch 3 |
 | add_captions: `preset` (27 styles), `lines`, start/end range, trackId | ✅ batch 3 |
 | update_text: `delivery` (clip/line/word), `effect`, `highlight`, `words`, `preset`, `opacity`, `animationEnabled` | ✅ batch 3 |
@@ -39,12 +39,12 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 | Speed ramps + smooth slow motion; timeline history; Q/W trims; I/O marks; skimming; 1.25×; hand tool; fit zoom; shortcuts presets; audio export; record audio; curved text; X/Y tilt | ✅ batch 1 |
 | Magic Mask (+ brush/erase, tracking both ways), shape masks, per-mask effects, text behind subject, background removal | 🟡 batch 2a |
 | Caption presets with per-word styles, lines per caption | ✅ batch 3 |
-| Templates: 100+, gallery on Home and in chat | ⬜ |
-| Object removal (cloud) | ⬜ |
+| Templates: 100+, gallery on Home and in chat | ✅ batch 3b (112 bundled: 99 ours + 13 palmier-skills) |
+| Object removal (cloud) | 🟡 server catalogue entries via generate_video/image; cloud smart mask (`manage_masks engine cloud`) mock-tested |
 | Workspace: single window, sidebar with projects + chats; chat history stored locally | ⬜ |
 | Home page: start from prompt / Assets / import Resolve, Premiere, FCP, CapCut project | ⬜ |
 | Remix: recreate an edit from an Instagram/TikTok/YouTube link with AI shots or own footage | ⬜ |
-| Assets library across projects (Mac folders, Drive, Dropbox, LucidLink) | ⬜ |
+| Assets library across projects (Mac folders, Drive, Dropbox, LucidLink) | 🟡 batch 3b (folders incl. synced ones; Settings › Assets; no media-panel browser yet) |
 | Scene detection | ✅ batch 3 |
 | Proxies (ProRes/HEVC per timeline) | ⬜ |
 | Comment threads on markers | ✅ batch 3 |
@@ -52,7 +52,7 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 | @-mention media in chat and generation panel; drag media into chat; compare up to 9 media | ⬜ |
 | Headless mode (background, several projects at once) | ⬜ |
 | Colour management + HDR timelines | ✅ batch 3 |
-| Stem separation (voice/sfx/music); transparent background generation | ⬜ |
+| Stem separation (voice/sfx/music); transparent background generation | 🟡 batch 3b (stems wired to server contract, mock-tested only) |
 | Appearance: Glass/Classic, Comfortable/Compact; project list view | ⬜ |
 | VP9/AV1; background tasks centre; Full Preview Viewer ⌘F | ⬜ |
 | Agent sees exact frames, zooms, tells speech/music/silence apart | ✅ batch 3 |
@@ -63,7 +63,7 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 |---|---|
 | Built-in agent default model choice for quality (Sonnet 5 vs Opus 5) decided by the eval in §4 | ⬜ |
 | Self-review loop: before finishing, the agent renders a contact sheet of its edit, checks overlaps (title vs captions), safe areas, pacing, legibility, and fixes them | ⬜ |
-| Agent instructions rewritten for current tools (our own text) | ⬜ |
+| Agent instructions rewritten for current tools (our own text) | 🟡 batch 3b (Templates, Assets, Voices, Finishing sections) |
 | Headless "run a prompt through the built-in agent" entry (MCP tool or CLI) so evals can be automated | ⬜ |
 
 ## 4. Checks before calling anything done
