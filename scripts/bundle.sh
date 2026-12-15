@@ -44,7 +44,6 @@ fi
 SIGNING_IDENTITY="${SIGNING_IDENTITY:-Developer ID Application: Ilai Bachrach (99PQ34696X)}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-manymotions}"
 MANYMOTIONS_API_BASE_URL="${MANYMOTIONS_API_BASE_URL:-https://manymotions.com/api/mac/v1}"
-PROVISION_PROFILE="${PROVISION_PROFILE:-$ROOT/scripts/ManyMotions_Developer_ID.provisionprofile}"
 ENTITLEMENTS="$ROOT/scripts/ManyMotions.entitlements"
 RESOURCES="$ROOT/Sources/ManyMotions/Resources"
 APP="$ROOT/.build/ManyMotions.app"
@@ -52,6 +51,9 @@ ZIP="$ROOT/.build/ManyMotions.zip"
 DMG="$ROOT/.build/ManyMotions.dmg"
 
 BUILD_ARGS=(-c "$CONFIG")
+if [ -n "${SWIFT_BUILD_JOBS:-}" ]; then
+  BUILD_ARGS+=(-j "$SWIFT_BUILD_JOBS")
+fi
 TRAITS=""
 if $INCLUDE_BUNDLED_SPEECH; then
   TRAITS="BundledSpeech"
@@ -143,7 +145,7 @@ if $INCLUDE_BUNDLED_SPEECH; then
   MLX_METALLIB="$ROOT/.build/$CONFIG/mlx.metallib"
   if [ ! -f "$MLX_METALLIB" ]; then
     echo "==> Building MLX metallib ($CONFIG)"
-    BUILD_DIR="$ROOT/.build" "$ROOT/.build/checkouts/speech-swift/scripts/build_mlx_metallib.sh" "$CONFIG"
+    BUILD_DIR="$ROOT/.build" "$ROOT/scripts/build_mlx_metallib.sh" "$CONFIG"
   fi
   if [ ! -f "$MLX_METALLIB" ]; then
     echo "!! missing $MLX_METALLIB — on-device speech features (VAD, speaker ID) would die silently" >&2
@@ -187,7 +189,9 @@ for helper in \
     "$SPARKLE_CURRENT/XPCServices/Downloader.xpc" \
     "$SPARKLE_CURRENT/XPCServices/Installer.xpc/Contents/MacOS/Installer" \
     "$SPARKLE_CURRENT/XPCServices/Installer.xpc"; do
-  [ -e "$helper" ] && codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$helper"
+  [ -e "$helper" ] || continue
+  codesign --force --options runtime --timestamp --preserve-metadata=entitlements \
+    --sign "$SIGNING_IDENTITY" "$helper"
 done
 
 echo "==> Codesigning Sparkle framework"
@@ -195,19 +199,17 @@ codesign --force --options runtime --timestamp \
   --sign "$SIGNING_IDENTITY" \
   "$APP/Contents/Frameworks/Sparkle.framework"
 
-echo "==> Embedding provisioning profile (required by the keychain access group entitlement)"
-if [ ! -f "$PROVISION_PROFILE" ]; then
-  echo "!! provisioning profile not found at $PROVISION_PROFILE" >&2
-  exit 1
-fi
-cp "$PROVISION_PROFILE" "$APP/Contents/embedded.provisionprofile"
+# Plain Developer ID signing: the entitlements file holds no restricted
+# entitlements, so no provisioning profile is embedded. Keychain items live in
+# the default login keychain (see KeychainStore).
+rm -f "$APP/Contents/embedded.provisionprofile"
 
 echo "==> Codesigning main app"
 codesign --force --options runtime --timestamp \
   --entitlements "$ENTITLEMENTS" \
   --sign "$SIGNING_IDENTITY" \
   "$APP"
-codesign --verify --strict --verbose=2 "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
 
 if [ "$MODE" = "sign" ]; then
   echo "==> Done: $APP (signed, not notarized)"

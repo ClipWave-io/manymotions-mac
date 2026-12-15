@@ -5,5 +5,13 @@
         <link>https://manymotions.com/mac/appcast.xml</link>
         <description>Updates for ManyMotions</description>
         <language>en</language>
+        <item>
+            <title>Version 1.0.0</title>
+            <pubDate>Tue, 15 Dec 2026 17:50:54 +0000</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/ClipWave-io/manymotions-mac/releases/download/v1.0.0/ManyMotions-1.0.0.dmg" type="application/octet-stream" sparkle:edSignature="KWeGvtKsU+z1v63LPLyq1rVDhKPxjf420jmfA2ioKLBuazSDPUt4kxzMHj9D64g4+WESQF6WVB6KYTuPpFprDg==" length="72767543" />
+        </item>
     </channel>
 </rss>
