@@ -10,52 +10,52 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 ## 1. Agent/MCP interface (schema-compatible with Palmier 1.0.6, so their public skills/templates run on ours)
 | Item | Status |
 |---|---|
-| Multi-project params: `projectId` + `timelineId` on every editing tool (not only the active project) | ⬜ |
+| Multi-project params: `projectId` + `timelineId` on every editing tool (not only the active project) | ✅ batch 3 |
 | `manage_masks` (magic/ellipse/rectangle/linear, feather, expansion, invert) + `maskTargets` on apply_color/apply_effect + `inspect_timeline maskId` | 🟡 batch 2a |
-| `edit_speed` (speed + ramps; we have set_speed_ramp — align name/params) | ⬜ |
-| `manage_snapshots` (we have manage_history — align) | ⬜ |
-| `manage_comments` (threads on markers, agent reply/resolve, Send to Agent) | ⬜ |
-| `detect_scenes` (+ Split into Scenes) | ⬜ |
+| `edit_speed` (speed + ramps; we have set_speed_ramp — align name/params) | ✅ batch 3 |
+| `manage_snapshots` (we have manage_history — align) | ✅ batch 3 |
+| `manage_comments` (threads on markers, agent reply/resolve, Send to Agent) | ✅ batch 3 |
+| `detect_scenes` (+ Split into Scenes) | ✅ batch 3 |
 | `get_skills` / `save_skill` (Templates) | ⬜ |
 | `get_assets` / `manage_assets` (shared Assets library, any file type) | ⬜ |
 | `search_voices` (ElevenLabs voice library search/preview) | ⬜ |
-| `get_account` / `manage_account` / `get_usage` (credits, usage dashboard) | ⬜ |
-| add_captions: `preset` (27 styles), `lines`, start/end range, trackId | ⬜ |
-| update_text: `delivery` (clip/line/word), `effect`, `highlight`, `words`, `preset`, `opacity`, `animationEnabled` | ⬜ |
+| `get_account` / `manage_account` / `get_usage` (credits, usage dashboard) | ✅ batch 3 |
+| add_captions: `preset` (27 styles), `lines`, start/end range, trackId | ✅ batch 3 |
+| update_text: `delivery` (clip/line/word), `effect`, `highlight`, `words`, `preset`, `opacity`, `animationEnabled` | ✅ batch 3 |
 | text animations: fadeIn, punchIn, blurIn, slideIn, lineFade, lineRise, lineBlur, wordPop, karaoke | 🟡 batch 2a |
 | set_keyframes interpolation hold/linear/smooth | 🟡 batch 2a |
 | apply_layout transitions overlay/push/slide with motion/direction/duration | 🟡 batch 2a |
-| export: `target` premiere/resolve, `bitDepth`, AAC/WAV audio | 🟡 (audio done batch 1) |
-| remove_silence `scope` all/internal/leading/trailing | ⬜ |
-| generate_*: `dryRun` (cost quote), `label`, `mode` (edit/extend), `transparentBackground`, `targetLanguage`, generate_audio from `sourceClipId` (stem separation) | ⬜ |
-| inspect_media: audio understanding, `region` zoom, exact frames | ⬜ |
-| set_project_settings `outputColorSpace` rec709 / rec2100 HLG / PQ (HDR) | ⬜ |
-| manage_project rename/show | ⬜ |
-| undo by `actionId` | ⬜ |
+| export: `target` premiere/resolve, `bitDepth`, AAC/WAV audio | ✅ batch 3 |
+| remove_silence `scope` all/internal/leading/trailing | ✅ batch 3 |
+| generate_*: `dryRun` (cost quote), `label`, `mode` (edit/extend), `transparentBackground`, `targetLanguage`, generate_audio from `sourceClipId` (stem separation) | ✅ batch 3 |
+| inspect_media: audio understanding, `region` zoom, exact frames | ✅ batch 3 |
+| set_project_settings `outputColorSpace` rec709 / rec2100 HLG / PQ (HDR) | ✅ batch 3 |
+| manage_project rename/show | ✅ batch 3 |
+| undo by `actionId` | ✅ batch 3 |
 
 ## 2. App features (changelog)
 | Item | Status |
 |---|---|
 | Speed ramps + smooth slow motion; timeline history; Q/W trims; I/O marks; skimming; 1.25×; hand tool; fit zoom; shortcuts presets; audio export; record audio; curved text; X/Y tilt | ✅ batch 1 |
 | Magic Mask (+ brush/erase, tracking both ways), shape masks, per-mask effects, text behind subject, background removal | 🟡 batch 2a |
-| Caption presets with per-word styles, lines per caption | ⬜ |
+| Caption presets with per-word styles, lines per caption | ✅ batch 3 |
 | Templates: 100+, gallery on Home and in chat | ⬜ |
 | Object removal (cloud) | ⬜ |
 | Workspace: single window, sidebar with projects + chats; chat history stored locally | ⬜ |
 | Home page: start from prompt / Assets / import Resolve, Premiere, FCP, CapCut project | ⬜ |
 | Remix: recreate an edit from an Instagram/TikTok/YouTube link with AI shots or own footage | ⬜ |
 | Assets library across projects (Mac folders, Drive, Dropbox, LucidLink) | ⬜ |
-| Scene detection | ⬜ |
+| Scene detection | ✅ batch 3 |
 | Proxies (ProRes/HEVC per timeline) | ⬜ |
-| Comment threads on markers | ⬜ |
+| Comment threads on markers | ✅ batch 3 |
 | In-app harnesses: Claude Code and Codex (user's own subscription), agent runs scripts/CLI (ffmpeg, yt-dlp), web search, writes Remotion code for motion graphics | ⬜ |
 | @-mention media in chat and generation panel; drag media into chat; compare up to 9 media | ⬜ |
 | Headless mode (background, several projects at once) | ⬜ |
-| Colour management + HDR timelines | ⬜ |
+| Colour management + HDR timelines | ✅ batch 3 |
 | Stem separation (voice/sfx/music); transparent background generation | ⬜ |
 | Appearance: Glass/Classic, Comfortable/Compact; project list view | ⬜ |
 | VP9/AV1; background tasks centre; Full Preview Viewer ⌘F | ⬜ |
-| Agent sees exact frames, zooms, tells speech/music/silence apart | ⬜ |
+| Agent sees exact frames, zooms, tells speech/music/silence apart | ✅ batch 3 |
 | Usage dashboard (app + manymotions.com) | ⬜ |
 
 ## 3. Agent quality (the part users actually see)
