@@ -26,8 +26,11 @@ no restricted entitlements. Keychain items use the default login keychain.
 3. Create the GitHub release `v<version>` on `ClipWave-io/manymotions-mac` and upload the DMG and
    ZIP (the appcast enclosure points to
    `https://github.com/ClipWave-io/manymotions-mac/releases/download/v<version>/ManyMotions-<version>.dmg`).
-4. Publish `dist/appcast.xml` at the `SUFeedURL` (`https://manymotions.com/mac/appcast.xml`) and point
-   the website download at the new DMG.
+   Also upload the same DMG a second time named `ManyMotions.dmg`: the website download
+   (`MAC_DMG_URL` on Railway) is `https://github.com/ClipWave-io/manymotions-mac/releases/latest/download/ManyMotions.dmg`,
+   so it follows the newest release without a website change.
+4. Push the repo's `appcast.xml`: the website serves it at `https://manymotions.com/mac/appcast.xml` by proxying
+   `MAC_APPCAST_URL` = `https://raw.githubusercontent.com/ClipWave-io/manymotions-mac/main/appcast.xml`.
 5. Commit the bumped `Info.plist` and `appcast.xml`.
 
 Optional env: `SWIFT_BUILD_JOBS` (default 3), `RELEASE_NOTES_URL` (adds `sparkle:releaseNotesLink`),
