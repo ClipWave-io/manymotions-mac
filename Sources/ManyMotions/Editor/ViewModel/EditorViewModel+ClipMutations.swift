@@ -186,6 +186,8 @@ extension EditorViewModel {
         )
         left.setBlurKeyframeTrack(blurTracks.left)
         right.setBlurKeyframeTrack(blurTracks.right)
+        left.mapMaskShapeTracks { track, shape in splitKeyframeTrack(track, at: splitOffset, fallback: shape).left }
+        right.mapMaskShapeTracks { track, shape in splitKeyframeTrack(track, at: splitOffset, fallback: shape).right }
         left.clampFadesToDuration()
         right.clampFadesToDuration()
         return (left, right)

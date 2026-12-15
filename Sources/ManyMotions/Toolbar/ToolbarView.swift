@@ -49,6 +49,8 @@ struct ToolbarView: View {
 
             Spacer()
 
+            MaskTrackingIndicator(store: editor.magicMasks)
+
             // Zoom
             HStack(spacing: AppTheme.Spacing.xs) {
                 zoomButton(

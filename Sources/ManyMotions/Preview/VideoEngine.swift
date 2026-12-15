@@ -48,6 +48,7 @@ final class VideoEngine {
     private var trackMappings: [TrackMapping] = []
     private var clipNaturalSizes: [String: CGSize] = [:]
     private var clipTransforms: [String: CGAffineTransform] = [:]
+    private var maskTracks: [String: [String: CMPersistentTrackID]] = [:]
     private var compositionDuration: CMTime = .zero
     private var timelinePreviewTimelineId: String?
     private static let frameImageGate = AsyncSemaphore(value: 2)
@@ -293,6 +294,7 @@ final class VideoEngine {
         let mediaURLs: [String: URL]
         let assetSizes: [String: CGSize]
         let missingMediaRefs: Set<String>
+        let maskURLs: [String: URL]
     }
 
     private typealias CompositionVisuals = (
@@ -307,6 +309,7 @@ final class VideoEngine {
 
         let mediaURLs = editor.mediaResolver.expectedURLMap()
         let missingMediaRefs = editor.missingMediaRefs
+        let maskURLs = editor.readyMaskURLs()
         let assetSizes: [String: CGSize] = Dictionary(
             uniqueKeysWithValues: editor.mediaAssets.compactMap { asset in
                 guard let w = asset.sourceWidth, let h = asset.sourceHeight, w > 0, h > 0 else { return nil }
@@ -323,7 +326,8 @@ final class VideoEngine {
             involvedTotalFrames: involvedTimelines.map(\.totalFrames),
             mediaURLs: mediaURLs,
             assetSizes: assetSizes,
-            missingMediaRefs: missingMediaRefs
+            missingMediaRefs: missingMediaRefs,
+            maskURLs: maskURLs
         )
         if let cached = compositionCache[timelineId], cached.inputs == inputs {
             let needsApply = player.currentItem?.asset !== cached.result.composition
@@ -346,7 +350,8 @@ final class VideoEngine {
                     resolveSourceSize: { assetSizes[$0] },
                     resolveTimeline: resolveTimeline,
                     missingMediaRefs: missingMediaRefs,
-                    renderSize: CGSize(width: snapshot.width, height: snapshot.height)
+                    renderSize: CGSize(width: snapshot.width, height: snapshot.height),
+                    resolveMaskURL: { maskURLs[$0] }
                 )
             } catch {
                 guard generation == rebuildGeneration else { return }
@@ -372,7 +377,8 @@ final class VideoEngine {
                     clipTransforms: result.clipTransforms,
                     resolveTimeline: appliedTimelineResolver,
                     compositionDuration: result.composition.duration,
-                    renderSize: CGSize(width: editor.timeline.width, height: editor.timeline.height)
+                    renderSize: CGSize(width: editor.timeline.width, height: editor.timeline.height),
+                    maskTracks: result.maskTracks
                 )
                 : nil
 
@@ -411,6 +417,7 @@ final class VideoEngine {
         trackMappings = result.trackMappings
         clipNaturalSizes = result.clipNaturalSizes
         clipTransforms = result.clipTransforms
+        maskTracks = result.maskTracks
         compositionDuration = result.composition.duration
         editor.offlineMediaRefs = result.offlineMediaRefs
         editor.unprocessableMediaRefs = result.unprocessableMediaRefs
@@ -446,7 +453,8 @@ final class VideoEngine {
             clipTransforms: clipTransforms,
             resolveTimeline: editor.timelineResolver(),
             compositionDuration: compositionDuration,
-            renderSize: CGSize(width: editor.timeline.width, height: editor.timeline.height)
+            renderSize: CGSize(width: editor.timeline.width, height: editor.timeline.height),
+            maskTracks: maskTracks
         )
         currentItem.audioMix = audioMix
         currentItem.videoComposition = videoComposition

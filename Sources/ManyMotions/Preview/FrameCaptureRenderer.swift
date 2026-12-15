@@ -45,6 +45,7 @@ enum FrameCaptureRenderer {
         _ timeline: Timeline,
         frame: Int,
         mediaURLs: [String: URL],
+        maskURLs: [String: URL] = [:],
         resolveTimeline: @escaping @Sendable (String) -> Timeline?,
         missingMediaRefs: Set<String>
     ) async throws -> RenderedFrame {
@@ -58,7 +59,8 @@ enum FrameCaptureRenderer {
             resolveURL: { mediaURLs[$0] },
             resolveTimeline: resolveTimeline,
             missingMediaRefs: missingMediaRefs,
-            renderSize: canvas
+            renderSize: canvas,
+            resolveMaskURL: { maskURLs[$0] }
         )
         guard (try? await result.composition.loadTracks(withMediaType: .video).first) != nil else {
             try Task.checkCancellation()

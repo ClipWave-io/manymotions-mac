@@ -28,13 +28,15 @@ enum TimelineRenderer {
         let canvas = CGSize(width: timeline.width, height: timeline.height)
         let renderSize = Self.renderSize(canvas: canvas, shortSide: shortSide)
         let mediaURLs = resolver.expectedURLMap()
+        let maskURLs = resolver.maskURLMap()
 
         let result = try await CompositionBuilder.build(
             timeline: timeline,
             resolveURL: { mediaURLs[$0] },
             resolveTimeline: resolveTimeline,
             missingMediaRefs: missingMediaRefs,
-            renderSize: renderSize
+            renderSize: renderSize,
+            resolveMaskURL: { maskURLs[$0] }
         )
 
         guard let session = AVAssetExportSession(asset: result.composition, presetName: preset) else {

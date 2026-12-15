@@ -2,6 +2,8 @@ import AVFoundation
 
 enum ExportFormat {
     case h264, h265, prores, xml, fcpxml
+    /// Transparent background: ProRes 4444 and HEVC with alpha (QuickTime).
+    case proresAlpha, hevcAlpha
     /// HEVC Main10, BT.2020 + HLG — preserves 10-bit HDR (via AVAssetWriter).
     case hevcHDR
     /// Audio-only mixdowns.
@@ -10,7 +12,7 @@ enum ExportFormat {
     var fileExtension: String {
         switch self {
         case .h264, .h265: "mp4"
-        case .prores, .hevcHDR: "mov"
+        case .prores, .hevcHDR, .proresAlpha, .hevcAlpha: "mov"
         case .xml: "xml"
         case .fcpxml: "fcpxml"
         case .aac: "m4a"
@@ -21,7 +23,7 @@ enum ExportFormat {
     var utType: AVFileType? {
         switch self {
         case .h264, .h265: .mp4
-        case .prores, .hevcHDR: .mov
+        case .prores, .hevcHDR, .proresAlpha, .hevcAlpha: .mov
         case .xml, .fcpxml: nil
         case .aac: .m4a
         case .wav: .wav
@@ -74,6 +76,8 @@ enum VideoCodec: String, CaseIterable, Identifiable {
     case h264 = "H.264"
     case h265 = "H.265"
     case prores = "ProRes"
+    case proresAlpha = "ProRes 4444 (Alpha)"
+    case hevcAlpha = "HEVC with Alpha"
     case hdr = "HEVC 10-bit HDR"
 
     var id: String { rawValue }
@@ -81,7 +85,7 @@ enum VideoCodec: String, CaseIterable, Identifiable {
     var containerLabel: String {
         switch self {
         case .h264, .h265: "MPEG-4 (.mp4)"
-        case .prores, .hdr: "QuickTime (.mov)"
+        case .prores, .hdr, .proresAlpha, .hevcAlpha: "QuickTime (.mov)"
         }
     }
 
@@ -90,6 +94,8 @@ enum VideoCodec: String, CaseIterable, Identifiable {
         case .h264: .h264
         case .h265: .h265
         case .prores: .prores
+        case .proresAlpha: .proresAlpha
+        case .hevcAlpha: .hevcAlpha
         case .hdr: .hevcHDR
         }
     }
@@ -99,6 +105,8 @@ enum VideoCodec: String, CaseIterable, Identifiable {
         case .h264: self = .h264
         case .h265: self = .h265
         case .prores: self = .prores
+        case .proresAlpha: self = .proresAlpha
+        case .hevcAlpha: self = .hevcAlpha
         case .hevcHDR: self = .hdr
         case .xml, .fcpxml, .aac, .wav: return nil
         }
@@ -106,6 +114,9 @@ enum VideoCodec: String, CaseIterable, Identifiable {
 }
 
 extension ExportFormat {
+    /// Renders over a transparent canvas instead of black.
+    var preservesAlpha: Bool { self == .proresAlpha || self == .hevcAlpha }
+
     var displayName: String {
         switch self {
         case .xml: "XML"

@@ -689,6 +689,8 @@ struct ExportView: View {
         case .h264:   0.63e6
         case .h265:   0.32e6
         case .prores: 9.0e6
+        case .proresAlpha: 13.0e6
+        case .hevcAlpha: 0.5e6
         case .hdr:    0.45e6
         }
         let bytesPerSec = bytesPerSecPerMP * max(0.1, megapixels)
@@ -734,7 +736,7 @@ struct ExportView: View {
             .xml
         case .fcpxml:
             UTType(filenameExtension: "fcpxml") ?? .xml
-        case .prores, .hevcHDR:
+        case .prores, .hevcHDR, .proresAlpha, .hevcAlpha:
             .movie
         case .h264, .h265:
             .mpeg4Movie

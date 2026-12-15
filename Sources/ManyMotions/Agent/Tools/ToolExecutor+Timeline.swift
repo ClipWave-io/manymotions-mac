@@ -211,8 +211,22 @@ extension ToolExecutor {
                 if let c = colorObject(from: clip.effects) { grades[clip.id] = c }
             }
         }
+        var maskSummaries: [String: [[String: Any]]] = [:]
+        for track in editor.timeline.tracks {
+            for clip in track.clips where clip.hasMasks {
+                maskSummaries[clip.id] = (clip.masks ?? []).map { maskSummary($0, editor: editor) }
+            }
+        }
         return tracks.indices.map { i in
             var track = compactTrack(tracks[i], window: window, captionDetail: captionDetail, fold: fold, grades: grades)
+            if !maskSummaries.isEmpty, let clips = track["clips"] as? [[String: Any]] {
+                track["clips"] = clips.map { clip in
+                    guard let id = clip["id"] as? String, let masks = maskSummaries[id] else { return clip }
+                    var clip = clip
+                    clip["masks"] = masks
+                    return clip
+                }
+            }
             // Report the displayed label (mirrored video numbering), not the stored seed.
             track["label"] = editor.timelineTrackDisplayLabel(at: i)
             track["index"] = i
@@ -223,6 +237,40 @@ extension ToolExecutor {
             if !gaps.isEmpty { track["gaps"] = gaps }
             return track
         }
+    }
+
+    static func maskSummary(_ mask: ClipMask, editor: EditorViewModel) -> [String: Any] {
+        var out: [String: Any] = ["id": mask.id, "type": mask.kind == .subject ? "magic" : mask.kind.rawValue]
+        if let name = mask.name { out["name"] = name }
+        if !mask.enabled { out["enabled"] = false }
+        if mask.mode == .cutout { out["removesBackground"] = true }
+        if mask.inverted { out["inverted"] = true }
+        if mask.feather != 0 { out["feather"] = (mask.feather * ToolExecutor.featherScale * 10).rounded() / 10 }
+        if mask.expansion != 0 { out["expansion"] = mask.expansion }
+        if mask.opacity != 1 { out["opacity"] = mask.opacity }
+        if !mask.effects.isEmpty { out["effects"] = compactEffects(mask.effects.compactMap(Self.encodedObject)) }
+        if let subject = mask.subject {
+            out["target"] = subject.target.rawValue
+            let status = editor.maskStatus(mask)
+            out["status"] = status.agentValue
+            switch status {
+            case .tracking(let progress): out["progress"] = (progress * 100).rounded() / 100
+            case .failed(let message): out["error"] = message
+            case .ready, .pending: break
+            }
+        } else {
+            let s = mask.shape
+            var geometry: [String: Any] = ["centerX": s.centerX, "centerY": s.centerY, "width": s.width, "rotation": s.rotation]
+            if mask.kind != .linear { geometry["height"] = s.height }
+            out["geometry"] = geometry
+            if let track = mask.shapeTrack, track.isActive { out["shapeKeyframes"] = track.keyframes.count }
+        }
+        return out
+    }
+
+    private static func encodedObject(_ effect: Effect) -> [String: Any]? {
+        guard let data = try? JSONEncoder().encode(effect) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
     /// Empty spans between non-caption clips; leading/trailing space reads off the clip frames.

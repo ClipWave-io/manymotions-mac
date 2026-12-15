@@ -40,12 +40,14 @@ extension ToolExecutor {
         let canvas = CGSize(width: timeline.width, height: timeline.height)
         let renderSize = Self.fit(canvas, longestEdge: Self.inspectTimelineMaxDimension)
         let mediaURLs = editor.mediaResolver.expectedURLMap()
+        let maskURLs = editor.readyMaskURLs()
         let composition = try await CompositionBuilder.build(
             timeline: timeline,
             resolveURL: { mediaURLs[$0] },
             resolveTimeline: editor.timelineResolver(),
             missingMediaRefs: editor.missingMediaRefs,
-            renderSize: canvas
+            renderSize: canvas,
+            resolveMaskURL: { maskURLs[$0] }
         )
 
         guard (try? await composition.composition.loadTracks(withMediaType: .video).first) != nil else {

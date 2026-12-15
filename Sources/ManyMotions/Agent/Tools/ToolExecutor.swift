@@ -345,6 +345,8 @@ final class ToolExecutor {
         case .setSpeedRamp:     return try setSpeedRamp(editor, args)
         case .applyMotion:      return try applyMotion(editor, args)
         case .addTransitions:   return try addTransitions(editor, args)
+        case .manageMasks:      return try await manageMasks(editor, args)
+        case .subjectFront:     return try await subjectFront(editor, args)
         case .splitClips:       return try splitClips(editor, args)
         case .rippleDeleteRanges: return try rippleDeleteRanges(editor, args)
         case .removeWords:   return try await removeWords(editor, args)

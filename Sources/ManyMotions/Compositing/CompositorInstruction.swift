@@ -12,6 +12,8 @@ struct LayerPlan: Sendable {
     let clip: Clip
     let natSize: CGSize
     let preferredTransform: CGAffineTransform
+    /// Subject mask version → composition track carrying its mask video.
+    var maskTracks: [String: CMPersistentTrackID] = [:]
 
     var trackID: CMPersistentTrackID? {
         if case .track(let id) = source { return id }
@@ -19,6 +21,7 @@ struct LayerPlan: Sendable {
     }
 
     func collectTrackIDs(into ids: inout [CMPersistentTrackID]) {
+        ids.append(contentsOf: maskTracks.values.sorted())
         switch source {
         case .track(let id): ids.append(id)
         case .text: break
@@ -39,12 +42,14 @@ final class CompositorInstruction: NSObject, AVVideoCompositionInstructionProtoc
     let layers: [LayerPlan]
     let renderSize: CGSize
     let fps: Int
+    let transparentBackground: Bool
 
-    init(timeRange: CMTimeRange, layers: [LayerPlan], renderSize: CGSize, fps: Int) {
+    init(timeRange: CMTimeRange, layers: [LayerPlan], renderSize: CGSize, fps: Int, transparentBackground: Bool = false) {
         self.timeRange = timeRange
         self.layers = layers
         self.renderSize = renderSize
         self.fps = fps
+        self.transparentBackground = transparentBackground
         var all: [CMPersistentTrackID] = []
         for layer in layers { layer.collectTrackIDs(into: &all) }
         var seen = Set<CMPersistentTrackID>()

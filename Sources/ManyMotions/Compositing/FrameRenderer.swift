@@ -15,7 +15,7 @@ enum FrameRenderer {
         let renderRect = CGRect(origin: .zero, size: instruction.renderSize)
         let frame = Int((compositionTime.seconds * Double(instruction.fps)).rounded())
 
-        let base = CIImage(color: .black).cropped(to: renderRect)
+        let base = CIImage(color: instruction.transparentBackground ? .clear : .black).cropped(to: renderRect)
         let accum = composite(
             layers: instruction.layers, over: base, frame: frame,
             renderSize: instruction.renderSize, sourceFrame: sourceFrame, gateByClipRange: false
@@ -94,7 +94,7 @@ enum FrameRenderer {
             case .track(let id):
                 guard let buffer = sourceFrame(id) else { continue }
                 image = composedLayer(layer, buffer: buffer, frame: frame,
-                                      renderSize: renderSize, bakeOpacity: isNormal)
+                                      renderSize: renderSize, bakeOpacity: isNormal, maskBuffer: sourceFrame)
             case .text:
                 image = composedTextLayer(layer, frame: frame, renderSize: renderSize,
                                           bakeOpacity: isNormal)
@@ -254,17 +254,22 @@ enum FrameRenderer {
         buffer: CVPixelBuffer,
         frame: Int,
         renderSize: CGSize,
-        bakeOpacity: Bool = true
+        bakeOpacity: Bool = true,
+        maskBuffer: (CMPersistentTrackID) -> CVPixelBuffer? = { _ in nil }
     ) -> CIImage? {
         let alpha = min(1.0, max(0.0, layer.clip.opacityAt(frame: frame)))
         guard alpha > 0 else { return nil }
 
         // Undo premultiplied alpha to avoid dark edges.
-        let image = CIImage(
+        var image = CIImage(
             cvPixelBuffer: buffer,
             options: [.colorSpace: colorSpace(for: buffer) ?? fallbackVideoColorSpace]
         )
             .unpremultiplyingAlpha()
+        if layer.clip.hasMasks {
+            image = MaskCompositor.apply(image, clip: layer.clip, frame: frame, layer: layer,
+                                         sourceExtent: image.extent, maskBuffer: maskBuffer)
+        }
         return applyClipPipeline(
             image: image, srcHeight: CGFloat(CVPixelBufferGetHeight(buffer)), layer: layer,
             frame: frame, renderSize: renderSize, alpha: alpha, bakeOpacity: bakeOpacity

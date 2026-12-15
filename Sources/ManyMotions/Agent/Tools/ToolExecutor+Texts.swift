@@ -523,6 +523,18 @@ extension ToolExecutor {
             throw ToolError("Mixed trackIndex: \(omittedCount) of \(partials.count) entries omitted trackIndex. Either set it on every entry or omit it on every entry (to auto-create a shared new track).")
         }
 
+        let behindSubjectClipId = args.string("behindSubjectClipId")
+        if let behindSubjectClipId {
+            do {
+                let subjectClip = try editor.maskedClip(behindSubjectClipId)
+                guard subjectClip.cutoutOfClipId == nil else {
+                    throw ToolError("behindSubjectClipId \(behindSubjectClipId) is a cutout; pass the clip underneath.")
+                }
+            } catch let error as EditorViewModel.MaskEditError {
+                throw ToolError(error.localizedDescription)
+            }
+        }
+        var cutout: EditorViewModel.CutoutReceipt?
         let snapshot = timelineSnapshot(editor)
         let actionName = partials.count == 1 ? "Add Text (Agent)" : "Add Texts (Agent)"
         try editor.undo.perform(actionName) {
@@ -562,9 +574,15 @@ extension ToolExecutor {
             editor.registerTimelineUndo(actionName) { vm in
                 vm.removeClips(ids: Set(ids))
             }
+            if let behindSubjectClipId {
+                cutout = try editor.bringSubjectToFront(clipId: behindSubjectClipId)
+            }
         }
         editor.notifyTimelineChanged()
-        return mutationResult(editor, since: snapshot)
+        guard let cutout else { return mutationResult(editor, since: snapshot) }
+        return mutationResult(editor, since: snapshot, extra: [
+            "subjectFront": ["frontClipId": cutout.frontClipId, "maskStatus": editor.maskStatus(cutout.mask).agentValue],
+        ], notes: ["The titles sit behind the subject of \(behindSubjectClipId ?? ""); its cutout tracks in the background (status on clip \(cutout.frontClipId) in get_timeline)."])
     }
 
     func updateText(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {

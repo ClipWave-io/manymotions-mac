@@ -23,7 +23,10 @@
             "Kinetic text: Bounce, Elastic, Blur In, Glitch, 3D Flip, Wipe Reveal, Count Up, Stroke Draw, Split Letters, Wave, Word Punch, and Karaoke animations.",
             "Caption looks: Bold Punch, Minimal, Karaoke, and Boxed set typography and a per-word animation in one click.",
             "Motion presets: Ken Burns, Punch Zoom, Shake, Parallax Float, Glide In, and Glide Out write editable keyframes with motion blur.",
-            "Cut transitions: Whip Pan, Zoom, Blur, and Spin key both clips around a cut. Keyframes gain Ease In, Ease Out, and Overshoot curves."
+            "Cut transitions: Whip Pan, Zoom, Blur, and Spin key both clips around a cut. Keyframes gain Ease In, Ease Out, and Overshoot curves.",
+            "Magic Mask: click a person or object in the viewer (hover shows what you will get) and it is masked on this Mac and tracked forward, backward, or both, with progress in the toolbar. Refine with Brush and Erase; strokes follow the subject.",
+            "Ellipse, rectangle, and linear masks with feather, expansion, invert, and shape keyframes. Grade or blur only inside (or outside) any mask.",
+            "Subject to Front puts titles behind a person, and Remove Background keeps only the subject. Export ProRes 4444 or HEVC with Alpha for transparent video."
           ]
         }
       ]

@@ -70,5 +70,6 @@ enum NestFlattener {
         clip.setBlurKeyframeTrack(
             clip.blurKeyframeTrack?.rebased(by: headCut, fallback: clip.staticBlurRadius)
         )
+        clip.mapMaskShapeTracks { track, shape in track.rebased(by: headCut, fallback: shape) }
     }
 }

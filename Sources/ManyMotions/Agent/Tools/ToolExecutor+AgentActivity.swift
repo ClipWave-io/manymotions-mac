@@ -12,6 +12,7 @@ extension ToolName {
         .addClips, .insertClips, .moveClips, .removeClips,
         .splitClips, .rippleDeleteRanges, .swapClipMedia,
         .setClipProperties, .copyClipSettings, .setKeyframes, .setSpeedRamp, .applyMotion, .addTransitions,
+        .manageMasks, .subjectFront,
         .applyLayout, .syncClips, .undo,
         .manageMulticam, .changeCam,
         .removeWords, .removeSilence,

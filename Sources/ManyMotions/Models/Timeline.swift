@@ -211,6 +211,10 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     /// How this clip composites over the tracks below it. nil = normal (source-over).
     var blendMode: BlendMode?
 
+    var masks: [ClipMask]?
+    /// Set on a subject cutout stacked above the clip it was made from.
+    var cutoutOfClipId: String?
+
     private enum CodingKeys: String, CodingKey {
         case id, mediaRef, mediaType, sourceClipType, startFrame, durationFrames
         case trimStartFrame, trimEndFrame, speed, speedRamp, smoothSlowMotion, volume
@@ -219,7 +223,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings
         case textFillMode
         case opacityTrack, positionTrack, scaleTrack, rotationTrack, tiltTrack, cropTrack, volumeTrack
-        case effects, blendMode
+        case effects, blendMode, masks, cutoutOfClipId
     }
 
     /// Frame where this clip ends on the timeline
@@ -423,6 +427,8 @@ extension Clip {
         cropTrack = clampedKeyframeTrack(cropTrack)
         volumeTrack = clampedKeyframeTrack(volumeTrack)
         setBlurKeyframeTrack(clampedKeyframeTrack(blurKeyframeTrack))
+        let copy = self
+        mapMaskShapeTracks { track, _ in copy.clampedKeyframeTrack(track) }
     }
 
     mutating func rescaleKeyframes(by scale: Double) {
@@ -434,6 +440,8 @@ extension Clip {
         cropTrack = rescaledKeyframeTrack(cropTrack, by: scale)
         volumeTrack = rescaledKeyframeTrack(volumeTrack, by: scale)
         setBlurKeyframeTrack(rescaledKeyframeTrack(blurKeyframeTrack, by: scale))
+        let copy = self
+        mapMaskShapeTracks { track, _ in copy.rescaledKeyframeTrack(track, by: scale) }
     }
 
     private func clampedKeyframeTrack<V: Codable & Sendable & Equatable>(
@@ -561,7 +569,9 @@ extension Clip {
             cropTrack: try? c.decode(KeyframeTrack<Crop>.self, forKey: .cropTrack),
             volumeTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .volumeTrack),
             effects: try? c.decode([Effect].self, forKey: .effects),
-            blendMode: try? c.decode(BlendMode.self, forKey: .blendMode)
+            blendMode: try? c.decode(BlendMode.self, forKey: .blendMode),
+            masks: try? c.decode([ClipMask].self, forKey: .masks),
+            cutoutOfClipId: try? c.decode(String.self, forKey: .cutoutOfClipId)
         )
     }
 }

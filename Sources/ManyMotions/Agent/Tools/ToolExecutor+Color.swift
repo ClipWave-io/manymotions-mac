@@ -13,7 +13,8 @@ extension ToolExecutor {
     struct LutInput: Decodable { let path: String?; let strength: Double? }
 
     fileprivate struct ApplyColorInput: DecodableToolArgs {
-        let clipIds: [String]
+        let clipIds: [String]?
+        let maskTargets: [MaskTarget]?
         let reset: Bool?
         let exposure: Double?
         let contrast: Double?
@@ -35,7 +36,7 @@ extension ToolExecutor {
         let hueCurves: HueCurvesInput?
         let lut: LutInput?
         static let allowedKeys: Set<String> = [
-            "clipIds", "reset", "exposure", "contrast", "saturation", "vibrance", "temperature", "tint",
+            "clipIds", "maskTargets", "projectId", "timelineId", "reset", "exposure", "contrast", "saturation", "vibrance", "temperature", "tint",
             "highlights", "shadows", "blacks", "whites",
             "shadowsHue", "shadowsAmount", "shadowsLum",
             "midsHue", "midsAmount", "midsGamma",
@@ -54,7 +55,7 @@ extension ToolExecutor {
     }
 
     static let colorObjectAllowedKeys: Set<String> = ApplyColorInput.allowedKeys
-        .subtracting(["clipIds", "reset", "hueCurves"])
+        .subtracting(["clipIds", "maskTargets", "projectId", "timelineId", "reset", "hueCurves"])
         .union(["hueCurvesRaw"])
 
     /// The clip's grade in apply_color vocabulary; nil when ungraded. Round-trips via
@@ -105,7 +106,7 @@ extension ToolExecutor {
         var knobArgs = args
         knobArgs.removeValue(forKey: "color")
         let input: ApplyColorInput = try decodeToolArgs(knobArgs, path: "apply_color")
-        guard !input.clipIds.isEmpty else { throw ToolError("clipIds is empty.") }
+        let scope = try resolveEffectScope(editor, clipIds: input.clipIds, maskTargets: input.maskTargets, tool: "apply_color")
         if let colorDict {
             guard !input.hasAnyParam, input.reset != true else {
                 throw ToolError("'color' pastes a complete grade — don't combine it with individual knobs or reset.")
@@ -113,12 +114,6 @@ extension ToolExecutor {
             try validateUnknownKeys(colorDict, allowed: Self.colorObjectAllowedKeys, path: "apply_color.color")
         } else {
             guard input.hasAnyParam || (input.reset ?? false) else { throw ToolError("No grade parameters provided.") }
-        }
-        for id in input.clipIds {
-            guard let clip = editor.clipFor(id: id) else { throw ToolError("Clip not found: \(id)") }
-            guard clip.mediaType == .video || clip.mediaType == .image else {
-                throw ToolError("Clip \(id) is a \(clip.mediaType.rawValue) clip; apply_color needs a video or image clip.")
-            }
         }
         // LUT file I/O up front so it can throw before mutating.
         func storeLUT(_ path: String) throws -> String {
@@ -138,24 +133,24 @@ extension ToolExecutor {
         }
         let reset = input.reset ?? false
         let snapshot = timelineSnapshot(editor)
-        let actionName = input.clipIds.count == 1 ? "Color Grade (Agent)" : "Color Grade ×\(input.clipIds.count) (Agent)"
+        let actionName = scope.clipIds.count == 1 ? "Color Grade (Agent)" : "Color Grade ×\(scope.clipIds.count) (Agent)"
         editor.undo.perform(actionName) {
-            editor.mutateClips(ids: Set(input.clipIds), actionName: actionName) { clip in
-                let nonColor = (clip.effects ?? []).filter { !$0.type.hasPrefix("color.") }
+            editor.mutateEffectStacks(scope, actionName: actionName) { stack in
+                let nonColor = stack.filter { !$0.type.hasPrefix("color.") }
                 if let pastedStack {
-                    clip.effects = nonColor + pastedStack
+                    stack = nonColor + pastedStack
                     return
                 }
                 let disabledColor = reset ? []
-                    : Set((clip.effects ?? []).filter { $0.type.hasPrefix("color.") && !$0.enabled }.map(\.type))
-                var state = GradeState(effects: reset ? nil : clip.effects)
+                    : Set(stack.filter { $0.type.hasPrefix("color.") && !$0.enabled }.map(\.type))
+                var state = GradeState(effects: reset ? nil : stack)
                 state.apply(input, lutDestPath: lutDestPath)
                 var color = state.buildStack()
                 for i in color.indices where disabledColor.contains(color[i].type) { color[i].enabled = false }
-                clip.effects = nonColor + color
+                stack = nonColor + color
             }
         }
-        return mutationResult(editor, since: snapshot, touched: input.clipIds)
+        return mutationResult(editor, since: snapshot, touched: scope.clipIds)
     }
 
     fileprivate struct InspectColorInput: DecodableToolArgs {

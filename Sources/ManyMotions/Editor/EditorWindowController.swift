@@ -139,6 +139,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
                 editorViewModel.cancelChromaKeySampling()
                 return true
             }
+            if editorViewModel.maskInteraction != nil {
+                editorViewModel.maskInteraction = nil
+                return true
+            }
             if editorViewModel.cropEditingActive {
                 editorViewModel.cropEditingActive = false
                 return true

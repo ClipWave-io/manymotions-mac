@@ -200,6 +200,9 @@ final class EditorViewModel {
     @ObservationIgnored var agentActivityClearTask: Task<Void, Never>?
     var cropEditingActive: Bool = false
     var chromaKeySamplingClipId: String?
+    /// Viewer interaction for picking a subject or painting a mask.
+    var maskInteraction: MaskInteraction?
+    let magicMasks = MagicMaskStore()
     /// Two-up in/out frames shown in the viewer while a slip drag is active.
     var slipPreview: SlipPreviewState?
     var captionPreviewConfiguration: CaptionPreviewConfiguration?
@@ -232,6 +235,7 @@ final class EditorViewModel {
     var projectURL: URL? {
         didSet {
             guard projectURL != oldValue else { return }
+            magicMasks.invalidatePackageScan()
             refreshProjectId()
         }
     }
@@ -354,7 +358,8 @@ final class EditorViewModel {
         openTimelineIds = [first.id]
         mediaResolver = MediaResolver(
             manifest: { [weak self] in self?.mediaManifest ?? MediaManifest() },
-            projectURL: { [weak self] in self?.projectURL }
+            projectURL: { [weak self] in self?.projectURL },
+            maskURLs: { [weak self] in self?.readyMaskURLs() ?? [:] }
         )
         agentService.editor = self
         searchIndex.assetsProvider = { [weak self] in self?.mediaAssets ?? [] }
@@ -541,6 +546,7 @@ final class EditorViewModel {
         guard undo.isRegistrationEnabled else { return }
         enhancePendingDenoises()
         renderPendingSmoothSlowMotion()
+        startMagicMaskJobs()
         pendingRebuildTask?.cancel()
         pendingRebuildTask = nil
         if isPlaying {

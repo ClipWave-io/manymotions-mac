@@ -40,6 +40,8 @@ enum ToolName: String, CaseIterable, Sendable {
     case setSpeedRamp = "set_speed_ramp"
     case applyMotion = "apply_motion"
     case addTransitions = "add_transitions"
+    case manageMasks = "manage_masks"
+    case subjectFront = "subject_front"
     case applyLayout = "apply_layout"
     case syncClips = "sync_clips"
     case undo = "undo"
@@ -179,7 +181,7 @@ enum ToolDefinitions {
                 properties: [
                     "mode": ["type": "string", "enum": ["video", "audio", "xml", "fcpxml", "manymotions"], "description": "Optional. Default video. audio exports only the sound. Use xml for Premiere Pro, fcpxml for DaVinci Resolve or Final Cut Pro."],
                     "audioFormat": ["type": "string", "enum": ["aac", "wav"], "description": "Audio mode only. Optional. Default aac."],
-                    "codec": ["type": "string", "enum": ["H.264", "H.265", "ProRes"], "description": "Video mode only. Optional. Default H.264."],
+                    "codec": ["type": "string", "enum": ["H.264", "H.265", "ProRes", "ProRes 4444", "HEVC with Alpha"], "description": "Video mode only. Optional. Default H.264. ProRes 4444 and HEVC with Alpha render a transparent background (.mov) — use them for cutouts and removed backgrounds."],
                     "resolution": ["type": "string", "enum": ["720p", "1080p", "2K", "4K", "Match Timeline"], "description": "Video mode only. Optional. Default Match Timeline."],
                     "outputPath": ["type": "string", "description": "Optional. Absolute destination path. If omitted, a unique project-named file is written to ~/Downloads. If no extension is provided, the mode's extension is appended."],
                     "overwrite": ["type": "boolean", "description": "Optional. Default true, matching the UI save flow. false refuses when outputPath already exists."],
@@ -685,6 +687,62 @@ enum ToolDefinitions {
             )
         ),
         AgentTool(
+            name: .manageMasks,
+            description: "Create, update, or delete a mask owned by a video or image clip — one undoable action per call. Masks select a region: by themselves they change nothing unless removesBackground is true (everything outside the clip's background-removing masks turns transparent) or an effect/grade targets them via apply_effect or apply_color maskTargets (e.g. blur only the background, brighten only a face).\n\nTypes: ellipse and rectangle take geometry {centerX, centerY, width, height, rotation}; linear takes {centerX, centerY, width, rotation} where width is the soft transition band and the kept side is above the center line before rotation (no height). Geometry is normalized to the clip's own source frame (0–1, top-left origin), not the canvas, so it follows the clip. keyframes [[clipRelativeFrame, centerX, centerY, width, height, rotation, interp?]] animate a shape.\n\nmagic: an on-device subject mask (Apple Vision) tracked through the clip — free, no credits. prompt is a comma-separated inclusion list of short noun phrases: people (\"person\", \"the woman\") mask people; \"subject\" or other objects mask the foreground subject. points [[x, y]] (0–1 of the source frame) pick specific people/objects at `frame` (timeline frame inside the clip; default the playhead when it is on the clip, else the clip start); direction forward/backward/both (default both) controls tracking from there. Tracking runs in the background: status (tracking with progress, ready, failed with error, pending) is on each mask in get_timeline; pass waitSeconds (≤300) to block until ready, e.g. before export. A background-removing magic mask hides the clip until tracking finishes.\n\nupdate changes name, enabled, inverted, feather (0–100 = softness up to a quarter of the shorter side), expansion (−50…50 px at 1080p, grows or shrinks the edge), opacity, removesBackground, geometry, or keyframes. On a magic mask, update with frame/direction/points re-tracks from that frame keeping frames outside the new pass, and strokes [{frame, points, radius 0.002–0.3 of frame height, erase}] paint into or erase from it; strokes follow the subject's motion to every tracked frame. type and prompt can't change — delete and create. For titles behind a person use subject_front.",
+            inputSchema: objectSchema(
+                properties: [
+                    "projectId": ["type": "string"],
+                    "timelineId": ["type": "string"],
+                    "action": ["type": "string", "enum": ["create", "update", "delete"]],
+                    "clipId": ["type": "string", "description": "Video or image clip that owns the mask."],
+                    "maskId": ["type": "string", "description": "update and delete; ids are listed on clips in get_timeline."],
+                    "type": ["type": "string", "enum": ["ellipse", "rectangle", "linear", "magic"], "description": "Required for create."],
+                    "geometry": [
+                        "type": "object",
+                        "description": "Shape masks only, normalized to the clip's source frame.",
+                        "properties": [
+                            "centerX": ["type": "number"], "centerY": ["type": "number"],
+                            "width": ["type": "number"],
+                            "height": ["type": "number", "description": "Ellipse and rectangle only."],
+                            "rotation": ["type": "number", "description": "Clockwise degrees."],
+                        ],
+                    ],
+                    "prompt": ["type": "string", "description": "Magic create: comma-separated things to include, e.g. \"person\"."],
+                    "points": ["type": "array", "items": ["type": "array", "items": ["type": "number"]], "description": "Magic: up to 8 [x, y] seeds on the source frame."],
+                    "frame": ["type": "integer", "description": "Magic: timeline frame inside the clip to seed or re-track from."],
+                    "direction": ["type": "string", "enum": SubjectMask.Direction.allCases.map(\.rawValue)],
+                    "feather": ["type": "number", "minimum": 0, "maximum": 100],
+                    "expansion": ["type": "number", "minimum": -50, "maximum": 50],
+                    "inverted": ["type": "boolean"],
+                    "enabled": ["type": "boolean"],
+                    "name": ["type": "string"],
+                    "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+                    "removesBackground": ["type": "boolean", "description": "Keep only what this mask (and the clip's other background-removing masks) covers; the rest becomes transparent."],
+                    "keyframes": ["type": "array", "items": ["type": "array"]],
+                    "strokes": ["type": "array", "items": ["type": "object"]],
+                    "waitSeconds": ["type": "number", "minimum": 0, "maximum": 300],
+                ],
+                required: ["action", "clipId"]
+            )
+        ),
+        AgentTool(
+            name: .subjectFront,
+            description: "Put titles and graphics BEHIND a person or object — the \"text behind subject\" look — in one undoable action. Duplicates the clip onto a new top video track (trackIndex 0) keeping only the subject via a tracked Magic Mask cutout, linked to the original so moves and trims stay in sync. Every layer on the tracks between the cutout and the original (titles, stickers, shapes) then sits behind the subject while the original clip keeps the full background underneath. Typical flow: add_texts for a big title over the clip, then subject_front on the clip; or call subject_front first and pass add_texts a trackIndex below the cutout. Re-calling on the same clip re-raises the existing cutout to the top instead of making another. prompt/points/frame seed the mask like a manage_masks magic mask (default: every person, tracked both ways from the playhead or clip start); if the clip already has a cutout subject mask it is moved onto the duplicate. Tracking runs in the background — pass waitSeconds (up to 300) to block until the mask is ready before exporting. Video and image clips only. FCP/Premiere XML exports omit the cutout layer.",
+            inputSchema: objectSchema(
+                properties: [
+                    "projectId": ["type": "string"],
+                    "timelineId": ["type": "string"],
+                    "clipId": ["type": "string", "description": "The clip whose subject goes in front."],
+                    "prompt": ["type": "string", "description": "What to bring forward, e.g. \"person\" (default) or \"subject\"."],
+                    "target": ["type": "string", "enum": SubjectMask.Target.allCases.map(\.rawValue)],
+                    "points": ["type": "array", "items": ["type": "array", "items": ["type": "number"]]],
+                    "frame": ["type": "integer"],
+                    "waitSeconds": ["type": "number", "minimum": 0, "maximum": 300],
+                ],
+                required: ["clipId"]
+            )
+        ),
+        AgentTool(
             name: .setSpeedRamp,
             description: "Give clips a variable speed curve (speed ramp), clear it, or toggle smooth slow motion — one undoable action. Use for \"ramp into the jump\", \"bullet time on this shot\", \"montage speed\", or \"make the slow-mo smooth\". The same curve drives preview playback, export, and the inspector's speed graph.\n\nA ramp is a list of [position, speed] points: position 0–1 across the clip's timeline length, speed 0.1–10 (1 = normal); speed changes linearly between points and the ends are pinned to 0 and 1. The clip keeps the same source content, so its timeline length changes with the curve's average speed (followers on the track ripple, linked audio follows). The curve stretches with the clip if it's later trimmed; splitting keeps each side's motion exact. Presets: ramp_in (fast → normal), ramp_out (normal → fast), bullet_time (fast, long 0.2× hold, fast), montage, hero (brief 0.25× moment mid-clip), speed_up (0.5× → 2×), slow_down (2× → 0.5×). clear: true removes the ramp and keeps the average speed as a constant speed.\n\nsmoothSlowMotion (video clips) renders interpolated in-between frames in the background — motion-compensated on Apple silicon, frame blending otherwise — so speeds below 1× play smoothly; receipts report it as rendering, ready, or failed. Text, images, nested timelines and multicam clips can't be ramped. get_timeline reports speedRamp points on ramped clips and speed as the average.",
             inputSchema: objectSchema(
@@ -949,6 +1007,7 @@ enum ToolDefinitions {
                             "required": ["startFrame", "endFrame", "content"],
                         ],
                     ],
+                    "behindSubjectClipId": ["type": "string", "description": "Behind-subject preset: after placing the texts, cut out the person in this video/image clip onto a new top track (same as subject_front) so the texts sit behind them."],
                 ],
                 required: ["entries"]
             )
@@ -1017,7 +1076,8 @@ enum ToolDefinitions {
             description: "Author/refine a color grade on video/image clips with named controls — the colorist path, distinct from apply_effect (looks/FX). Returns the clips with their resulting grade as a `color` object — the same object get_timeline shows; pass one back via the `color` parameter to copy a grade between clips (replaces the whole grade). MERGES with the clip's current grade: only the params you pass change, the rest are preserved, so you can nudge one knob at a time (pass reset:true to start from neutral). Applies as live, editable color.* effects; non-color effects untouched. Iterate: apply_color → inspect_color(clipId, reference) → read the gap → adjust → repeat. Undoable. All knobs optional. Color WHEELS use HUE (0–360°, standard) + AMOUNT per tonal zone — to push shadows teal, set shadowsHue 180 and shadowsAmount ~0.15. CURVES (master + per-channel R/G/B) give precise tone shaping — per-channel curves are tone-selective (e.g. pull the blue curve down in the highlights to tame a bright sky). HUE CURVES do secondary/qualified correction — target a source hue and shift its hue/saturation/lightness (e.g. desaturate greens, warm the skin) without a mask; pair with inspect_color's hueHistogram to find which hues are present. LUT applies a .cube film-look pack on top of the grade.",
             inputSchema: objectSchema(
                 properties: [
-                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clip ids from get_timeline."],
+                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clip ids from get_timeline. Use this or maskTargets."],
+                    "maskTargets": ["type": "array", "description": "Apply only inside these masks (manage_masks / get_timeline ids) instead of to whole clips. Use this or clipIds, not both.", "items": ["type": "object", "properties": ["clipId": ["type": "string"], "maskId": ["type": "string"]], "required": ["clipId", "maskId"]]],
                     "reset": ["type": "boolean", "description": "Start from neutral instead of merging onto the clip's current grade. Default false."],
                     "color": ["type": "object", "description": "A complete grade object as read from a clip's `color` key (get_timeline or an apply_color echo). Replaces the target clips' grade — the grade-copy path. Mutually exclusive with reset and individual knobs."],
                     "exposure": ["type": "number", "description": "-3…3 EV. Overall brightness in linear light."],
@@ -1075,7 +1135,7 @@ enum ToolDefinitions {
                         ],
                     ],
                 ],
-                required: ["clipIds"]
+                required: []
             )
         ),
         AgentTool(
@@ -1096,7 +1156,8 @@ enum ToolDefinitions {
             """,
             inputSchema: objectSchema(
                 properties: [
-                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clip ids from get_timeline."],
+                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clip ids from get_timeline. Use this or maskTargets."],
+                    "maskTargets": ["type": "array", "description": "Apply only inside these masks (manage_masks / get_timeline ids) instead of to whole clips. Use this or clipIds, not both.", "items": ["type": "object", "properties": ["clipId": ["type": "string"], "maskId": ["type": "string"]], "required": ["clipId", "maskId"]]],
                     "effects": [
                         "type": "array",
                         "description": "Effects to add or update on the clips.",
@@ -1111,7 +1172,7 @@ enum ToolDefinitions {
                     ],
                     "remove": ["type": "array", "items": ["type": "string"], "description": "Effect type ids to remove from the clips."],
                 ],
-                required: ["clipIds"]
+                required: []
             )
         ),
         AgentTool(

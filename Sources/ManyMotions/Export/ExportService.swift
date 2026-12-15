@@ -168,6 +168,8 @@ final class ExportService {
                 data: ["format": name, "tracks": timeline.tracks.count, "clips": timeline.tracks.reduce(0) { $0 + $1.clips.count }]
             )
             do {
+                let timeline = timeline.withoutSubjectCutouts()
+                let resolveTimeline: @Sendable (String) -> Timeline? = { resolveTimeline($0)?.withoutSubjectCutouts() }
                 try await withStagedOutput(to: outputURL) { stagingURL in
                     if format == .xml {
                         try await XMLExporter.export(timeline: timeline, resolver: resolver, resolveTimeline: resolveTimeline, outputURL: stagingURL)
@@ -524,11 +526,13 @@ final class ExportService {
         do {
             try checkCancellation()
             let renderSize = resolution.renderSize(for: CGSize(width: timeline.width, height: timeline.height))
+            let maskURLs = resolver.maskURLMap()
             let result = try await CompositionBuilder.build(
                 timeline: timeline,
                 resolveURL: { resolver.resolveURL(for: $0) },
                 missingMediaRefs: missingMediaRefs,
-                renderSize: renderSize
+                renderSize: renderSize,
+                resolveMaskURL: { maskURLs[$0] }
             )
             try checkCancellation()
             try await withStagedOutput(to: outputURL) { stagingURL in
@@ -666,12 +670,15 @@ final class ExportService {
         }
 
         try Task.checkCancellation()
+        let maskURLs = resolver.maskURLMap()
         let result = try await CompositionBuilder.build(
             timeline: timeline,
             resolveURL: { mediaURLs[$0] },
             resolveTimeline: resolveTimeline,
             missingMediaRefs: missingMediaRefs,
-            renderSize: renderSize
+            renderSize: renderSize,
+            resolveMaskURL: { maskURLs[$0] },
+            transparentBackground: format.preservesAlpha
         )
         try Task.checkCancellation()
 
@@ -706,6 +713,10 @@ final class ExportService {
             }
         case .prores:
             AVAssetExportPresetAppleProRes422LPCM
+        case .proresAlpha:
+            AVAssetExportPresetAppleProRes4444LPCM
+        case .hevcAlpha:
+            AVAssetExportPresetHEVCHighestQualityWithAlpha
         case .xml, .fcpxml, .hevcHDR, .aac, .wav:
             AVAssetExportPresetPassthrough // unreachable — timeline, HDR, and audio formats return early
         }

@@ -9,7 +9,7 @@ extension ToolExecutor {
         "mediaRef", "startFrameMediaRef", "endFrameMediaRef",
         "sourceVideoMediaRef", "videoSourceMediaRef", "sourceMediaRef", "subtitleMediaRef",
         "captionGroupId", "timelineId", "trackId", "item", "from", "reference",
-        "groupId", "memberId", "markerId",
+        "groupId", "memberId", "markerId", "maskId", "behindSubjectClipId",
     ]
     private static let arrayIdKeys: Set<String> = [
         "clipIds", "targetClipIds", "items", "ids", "deletes",
@@ -27,6 +27,7 @@ extension ToolExecutor {
                 ids.insert(clip.id)
                 if let captionGroupId = clip.captionGroupId { ids.insert(captionGroupId) }
                 if let linkGroupId = clip.linkGroupId { ids.insert(linkGroupId) }
+                for mask in clip.masks ?? [] { ids.insert(mask.id) }
             }
         }
         for marker in editor.timeline.markers { ids.insert(marker.id) }

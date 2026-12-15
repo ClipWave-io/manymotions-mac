@@ -25,6 +25,8 @@ struct CompositionResult {
     let clipTransforms: [String: CGAffineTransform]
     let offlineMediaRefs: Set<String>
     let unprocessableMediaRefs: Set<String>
+    /// Clip id → subject mask version → composition track of its mask video.
+    var maskTracks: [String: [String: CMPersistentTrackID]] = [:]
 }
 
 /// Builds an AVFoundation composition from a Timeline.
@@ -42,6 +44,8 @@ enum CompositionBuilder {
         resolveTimeline: @escaping @Sendable (String) -> Timeline? = { _ in nil },
         missingMediaRefs: Set<String> = [],
         renderSize: CGSize,
+        resolveMaskURL: @escaping @Sendable (String) -> URL? = { _ in nil },
+        transparentBackground: Bool = false,
         makeAsset: @escaping @Sendable (URL) -> AVURLAsset = { AVURLAsset(url: $0) },
         loadTracks: @escaping @Sendable (AVURLAsset, AVMediaType) async throws -> [AVAssetTrack] = {
             try await $0.loadTracks(withMediaType: $1)
@@ -63,6 +67,7 @@ enum CompositionBuilder {
             makeAsset: makeAsset,
             loadTracks: loadTracks
         )
+        ctx.resolveMaskURL = resolveMaskURL
 
         for (trackIdx, track) in timeline.tracks.enumerated() {
             // Text is composited at render, not as a track.
@@ -100,7 +105,9 @@ enum CompositionBuilder {
             clipTransforms: ctx.clipTransforms,
             resolveTimeline: resolveTimeline,
             compositionDuration: ctx.composition.duration,
-            renderSize: renderSize
+            renderSize: renderSize,
+            maskTracks: ctx.maskTracks,
+            transparentBackground: transparentBackground
         )
 
         return CompositionResult(
@@ -111,7 +118,8 @@ enum CompositionBuilder {
             clipNaturalSizes: ctx.clipNaturalSizes,
             clipTransforms: ctx.clipTransforms,
             offlineMediaRefs: ctx.offlineMediaRefs,
-            unprocessableMediaRefs: ctx.unprocessableMediaRefs
+            unprocessableMediaRefs: ctx.unprocessableMediaRefs,
+            maskTracks: ctx.maskTracks
         )
     }
 
@@ -135,6 +143,18 @@ enum CompositionBuilder {
         var trackLoadOutcomes: [TrackLoadKey: LoadOutcome] = [:]
         var videoURLsBySourceURL: [URL: URL] = [:]
         var loadOutcomesByMedia: [MediaLoadKey: LoadOutcome] = [:]
+        var resolveMaskURL: @Sendable (String) -> URL? = { _ in nil }
+        var maskTracks: [String: [String: CMPersistentTrackID]] = [:]
+        private var maskSources: [URL: AVAssetTrack?] = [:]
+
+        func maskSource(version: String) async -> (asset: AVURLAsset, track: AVAssetTrack)? {
+            guard let url = resolveMaskURL(version) else { return nil }
+            let asset = sourceAsset(for: url)
+            if let cached = maskSources[url] { return cached.map { (asset, $0) } }
+            let track = try? await asset.loadTracks(withMediaType: .video).first
+            maskSources[url] = .some(track)
+            return track.map { (asset, $0) }
+        }
 
         init(
             composition: AVMutableComposition,
@@ -294,6 +314,10 @@ enum CompositionBuilder {
         var cursor = CMTime.zero
         var inserted: [Clip] = []
         var previousEndFrame = Int.min
+        var maskLanes: [(track: AVMutableCompositionTrack, cursor: CMTime, used: Bool)] = []
+        defer {
+            for lane in maskLanes where !lane.used { ctx.composition.removeTrack(lane.track) }
+        }
         for clip in clips {
             guard clip.durationFrames > 0, clip.startFrame >= previousEndFrame else { continue }
             if clip.mediaType == .text { continue }   // text renders in instructions, nests render it in groups
@@ -317,6 +341,23 @@ enum CompositionBuilder {
                                 into: track, cursor: &cursor, timescale: ctx.timescale) {
                 inserted.append(clip)
                 previousEndFrame = clip.endFrame
+                // Mask videos share the clip's source time, so the same insertion keeps them frame-aligned.
+                for (ordinal, mask) in clip.subjectMasks.enumerated() {
+                    guard let version = mask.subject?.version,
+                          let maskSource = await ctx.maskSource(version: version) else { continue }
+                    if ordinal >= maskLanes.count {
+                        guard let lane = ctx.composition.addMutableTrack(
+                            withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid
+                        ) else { continue }
+                        maskLanes.append((lane, .zero, false))
+                    }
+                    if await insertClip(clip, sourceAsset: maskSource.asset, sourceTrack: maskSource.track,
+                                        into: maskLanes[ordinal].track, cursor: &maskLanes[ordinal].cursor,
+                                        timescale: ctx.timescale) {
+                        maskLanes[ordinal].used = true
+                        ctx.maskTracks[clip.id, default: [:]][version] = maskLanes[ordinal].track.trackID
+                    }
+                }
             }
         }
         guard let compTrack else { return }
@@ -621,7 +662,9 @@ enum CompositionBuilder {
         clipTransforms: [String: CGAffineTransform] = [:],
         resolveTimeline: @Sendable (String) -> Timeline? = { _ in nil },
         compositionDuration: CMTime,
-        renderSize: CGSize
+        renderSize: CGSize,
+        maskTracks: [String: [String: CMPersistentTrackID]] = [:],
+        transparentBackground: Bool = false
     ) -> (audioMix: AVMutableAudioMix, videoComposition: AVVideoComposition) {
         let timescale = CMTimeScale(timeline.fps)
 
@@ -679,7 +722,9 @@ enum CompositionBuilder {
             clipTransforms: clipTransforms,
             resolveTimeline: resolveTimeline,
             compositionDuration: compositionDuration,
-            renderSize: renderSize
+            renderSize: renderSize,
+            maskTracks: maskTracks,
+            transparentBackground: transparentBackground
         )
         return (audioMix, AVVideoComposition(configuration: vcConfig))
     }
@@ -692,7 +737,9 @@ enum CompositionBuilder {
         clipTransforms: [String: CGAffineTransform],
         resolveTimeline: @Sendable (String) -> Timeline? = { _ in nil },
         compositionDuration: CMTime,
-        renderSize: CGSize
+        renderSize: CGSize,
+        maskTracks: [String: [String: CMPersistentTrackID]],
+        transparentBackground: Bool
     ) -> [CompositorInstruction] {
         let timescale = CMTimeScale(timeline.fps)
         func cmTime(_ frame: Int) -> CMTime { CMTime(value: CMTimeValue(frame), timescale: timescale) }
@@ -752,7 +799,8 @@ enum CompositionBuilder {
                         guard clip.startFrame >= prevEnd, let slot = media[clip.id] else { continue }
                         prevEnd = clip.endFrame
                         guard overlapsWindow else { continue }
-                        children.append(LayerPlan(source: .track(slot.trackID), clip: clip, natSize: slot.natSize, preferredTransform: slot.transform))
+                        children.append(LayerPlan(source: .track(slot.trackID), clip: clip, natSize: slot.natSize,
+                                                  preferredTransform: slot.transform, maskTracks: maskTracks[clip.id] ?? [:]))
                     }
                 }
             }
@@ -776,11 +824,18 @@ enum CompositionBuilder {
             return frames.filter { $0 > carrier.startFrame && $0 < carrier.endFrame }
         }
 
+        let cutoutSources = Set(timeline.tracks.flatMap { $0.clips.compactMap(\.cutoutOfClipId) })
+        let sourcesById = cutoutSources.isEmpty ? [:] : Dictionary(
+            timeline.tracks.flatMap(\.clips).filter { cutoutSources.contains($0.id) }.map { ($0.id, $0) },
+            uniquingKeysWith: { a, _ in a }
+        )
+
         // Walk tracks in reverse to produce bottom→top entries. Text layers follow track order.
         var entries: [Entry] = []
         for track in timeline.tracks.reversed() where !track.hidden {
             var prevEndFrame = Int.min
-            for clip in track.clips.sorted(by: { $0.startFrame < $1.startFrame }) where clip.durationFrames > 0 {
+            for stored in track.clips.sorted(by: { $0.startFrame < $1.startFrame }) where stored.durationFrames > 0 {
+                let clip = stored.cutoutOfClipId.flatMap { sourcesById[$0] }.map(stored.cutoutRendering(from:)) ?? stored
                 let plan: LayerPlan
                 if clip.mediaType == .text {
                     guard !(clip.textContent ?? "").isEmpty else { continue }
@@ -802,7 +857,8 @@ enum CompositionBuilder {
                     continue
                 } else {
                     guard clip.startFrame >= prevEndFrame, let slot = media[clip.id] else { continue }
-                    plan = LayerPlan(source: .track(slot.trackID), clip: clip, natSize: slot.natSize, preferredTransform: slot.transform)
+                    plan = LayerPlan(source: .track(slot.trackID), clip: clip, natSize: slot.natSize,
+                                     preferredTransform: slot.transform, maskTracks: maskTracks[clip.id] ?? [:])
                     prevEndFrame = clip.endFrame
                 }
                 entries.append(Entry(start: cmTime(clip.startFrame), end: cmTime(clip.endFrame), plan: plan))
@@ -874,7 +930,8 @@ enum CompositionBuilder {
             guard range.duration > .zero else { continue }
             let layers = active.map { entries[$0].plan }
             instructions.append(CompositorInstruction(
-                timeRange: range, layers: layers, renderSize: renderSize, fps: timeline.fps
+                timeRange: range, layers: layers, renderSize: renderSize, fps: timeline.fps,
+                transparentBackground: transparentBackground
             ))
         }
         return instructions

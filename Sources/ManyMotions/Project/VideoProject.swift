@@ -452,6 +452,7 @@ class VideoProject: NSDocument {
             restoreAssetsFromManifest()
         }
         editorViewModel.enhancePendingDenoises()
+        editorViewModel.startMagicMaskJobs()
         if editorViewModel.markSpeakers { editorViewModel.identifySpeakers() }
 
         let editorView = EditorView()

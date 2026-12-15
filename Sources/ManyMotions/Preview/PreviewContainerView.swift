@@ -62,7 +62,9 @@ struct PreviewContainerView: View {
                     offlinePreview(assetId: overlay.assetId, path: overlay.path, isUnprocessable: overlay.isUnprocessable)
                 }
                 CanvasViewingOverlay(selection: canvasOverlays)
-                if editor.chromaKeySamplingClipId != nil {
+                if let interaction = editor.maskInteraction, isTimeline {
+                    MagicMaskOverlayView(interaction: interaction)
+                } else if editor.chromaKeySamplingClipId != nil {
                     ChromaKeySamplerOverlayView()
                 } else if editor.cropEditingActive {
                     CropOverlayView()
@@ -91,6 +93,7 @@ struct PreviewContainerView: View {
                               captionPreview == nil,
                               !editor.cropEditingActive,
                               editor.chromaKeySamplingClipId == nil,
+                              editor.maskInteraction == nil,
                               let id = PreviewHitTester.clipID(
                                 at: value.location,
                                 viewSize: CGSize(width: scaledWidth, height: scaledHeight),

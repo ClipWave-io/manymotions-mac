@@ -74,6 +74,7 @@ extension EditorViewModel {
                 timeline,
                 frame: frame,
                 mediaURLs: mediaURLs,
+                maskURLs: readyMaskURLs(),
                 resolveTimeline: resolveTimeline,
                 missingMediaRefs: missingMediaRefs
             )

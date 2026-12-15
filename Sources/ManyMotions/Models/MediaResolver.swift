@@ -4,11 +4,20 @@ import Foundation
 final class MediaResolver: @unchecked Sendable {
     private let manifest: () -> MediaManifest
     private let projectURL: () -> URL?
+    private let maskURLs: () -> [String: URL]
 
-    init(manifest: @escaping () -> MediaManifest, projectURL: @escaping () -> URL?) {
+    init(
+        manifest: @escaping () -> MediaManifest,
+        projectURL: @escaping () -> URL?,
+        maskURLs: @escaping () -> [String: URL] = { [:] }
+    ) {
         self.manifest = manifest
         self.projectURL = projectURL
+        self.maskURLs = maskURLs
     }
+
+    /// Rendered subject mask videos by mask version.
+    func maskURLMap() -> [String: URL] { maskURLs() }
 
     func resolveURL(for assetId: String) -> URL? {
         guard let url = expectedURL(for: assetId) else { return nil }
@@ -27,7 +36,8 @@ final class MediaResolver: @unchecked Sendable {
     func snapshot() -> MediaResolver {
         let manifest = manifest()
         let projectURL = projectURL()
-        return MediaResolver(manifest: { manifest }, projectURL: { projectURL })
+        let masks = maskURLs()
+        return MediaResolver(manifest: { manifest }, projectURL: { projectURL }, maskURLs: { masks })
     }
 
     func manifestSnapshot() -> MediaManifest {

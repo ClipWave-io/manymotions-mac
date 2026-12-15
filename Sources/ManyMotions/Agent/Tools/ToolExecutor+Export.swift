@@ -427,8 +427,10 @@ private extension ExportFormat {
         case "h.264", "h264": return VideoCodec.h264.exportFormat
         case "h.265", "h265", "hevc": return VideoCodec.h265.exportFormat
         case "prores": return VideoCodec.prores.exportFormat
+        case "prores4444", "prores4444(alpha)": return VideoCodec.proresAlpha.exportFormat
+        case "hevcwithalpha", "hevcalpha", "h.265withalpha": return VideoCodec.hevcAlpha.exportFormat
         default:
-            throw ToolError("export_project: codec must be H.264, H.265, or ProRes")
+            throw ToolError("export_project: codec must be H.264, H.265, ProRes, ProRes 4444, or HEVC with Alpha")
         }
     }
 }
