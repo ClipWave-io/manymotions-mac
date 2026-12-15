@@ -1,0 +1,183 @@
+{
+  "caption-templates": {
+    "title": "Caption Styles",
+    "category": "Captions",
+    "tags": [
+      "captions",
+      "subtitles",
+      "style"
+    ],
+    "symbol": "captions.bubble",
+    "tint": [
+      "#FFD60A",
+      "#FF9F0A"
+    ]
+  },
+  "character-pipeline": {
+    "title": "Consistent Character Stills",
+    "category": "Generation",
+    "tags": [
+      "character",
+      "image generation",
+      "consistency"
+    ],
+    "symbol": "person.crop.rectangle",
+    "tint": [
+      "#BF5AF2",
+      "#5E5CE6"
+    ]
+  },
+  "cinematic-motion": {
+    "title": "Cinematic Motion Prompts",
+    "category": "Generation",
+    "tags": [
+      "video generation",
+      "camera",
+      "prompting"
+    ],
+    "symbol": "camera",
+    "tint": [
+      "#1C1C1E",
+      "#64D2FF"
+    ]
+  },
+  "color-grading": {
+    "title": "Color Grading",
+    "category": "Color",
+    "tags": [
+      "color",
+      "grade",
+      "look"
+    ],
+    "symbol": "paintpalette",
+    "tint": [
+      "#FF9F0A",
+      "#30B0C7"
+    ]
+  },
+  "create-skill-from-timeline": {
+    "title": "Save an Edit as a Template",
+    "category": "Templates",
+    "tags": [
+      "template",
+      "save",
+      "workflow"
+    ],
+    "symbol": "square.and.arrow.down.on.square",
+    "tint": [
+      "#8E8E93",
+      "#0A84FF"
+    ]
+  },
+  "motion-graphics": {
+    "title": "Motion Graphics Prompts",
+    "category": "Generation",
+    "tags": [
+      "motion graphics",
+      "kinetic",
+      "video generation"
+    ],
+    "symbol": "cube.transparent",
+    "tint": [
+      "#5E5CE6",
+      "#FF375F"
+    ]
+  },
+  "multi-cam-editing": {
+    "title": "Multicam Editing",
+    "category": "Editing",
+    "tags": [
+      "multicam",
+      "podcast",
+      "interview"
+    ],
+    "symbol": "video.badge.waveform",
+    "tint": [
+      "#30B0C7",
+      "#5E5CE6"
+    ]
+  },
+  "podcast-ad": {
+    "title": "Podcast Ad",
+    "category": "Podcast",
+    "tags": [
+      "podcast",
+      "ads",
+      "generation"
+    ],
+    "symbol": "mic.badge.plus",
+    "tint": [
+      "#AF52DE",
+      "#FF9F0A"
+    ]
+  },
+  "timeless-love-story": {
+    "title": "Timeless Love Story",
+    "category": "Cinematic",
+    "tags": [
+      "love story",
+      "wedding",
+      "generation"
+    ],
+    "symbol": "heart.circle",
+    "tint": [
+      "#FF375F",
+      "#D4B483"
+    ]
+  },
+  "ugc-editing": {
+    "title": "UGC Editing",
+    "category": "Ads",
+    "tags": [
+      "ugc",
+      "editing",
+      "captions"
+    ],
+    "symbol": "person.crop.square.filled.and.at.rectangle",
+    "tint": [
+      "#FF6A3D",
+      "#FF375F"
+    ]
+  },
+  "ugc-photo-prompts": {
+    "title": "UGC Photo Prompts",
+    "category": "Generation",
+    "tags": [
+      "ugc",
+      "image generation",
+      "prompting"
+    ],
+    "symbol": "camera.viewfinder",
+    "tint": [
+      "#FF9F0A",
+      "#FFD60A"
+    ]
+  },
+  "ugc-video-prompts": {
+    "title": "UGC Video Prompts",
+    "category": "Generation",
+    "tags": [
+      "ugc",
+      "video generation",
+      "prompting"
+    ],
+    "symbol": "video",
+    "tint": [
+      "#FF6A3D",
+      "#FFB13D"
+    ]
+  },
+  "video-prompting": {
+    "title": "Video Prompting",
+    "category": "Generation",
+    "tags": [
+      "video generation",
+      "prompting"
+    ],
+    "symbol": "text.below.photo",
+    "tint": [
+      "#0A84FF",
+      "#BF5AF2"
+    ]
+  }
+}

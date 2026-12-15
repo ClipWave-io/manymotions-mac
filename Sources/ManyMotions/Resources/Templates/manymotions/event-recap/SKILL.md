@@ -1,0 +1,40 @@
+---
+name: event-recap
+title: Event Recap
+description: High-energy recap: arrivals, crowd, speakers, moments, a stat or two, and next year's date. Use after conferences, launches, and parties.
+tags: event, recap, conference, party
+category: Events
+aspect: 9:16
+duration: 30-60 s
+symbol: party.popper
+tint: #5E5CE6, #FF375F
+---
+
+# Event Recap
+
+High-energy recap: arrivals, crowd, speakers, moments, a stat or two, and next year's date. Use after conferences, launches, and parties.
+
+## Starter
+- Canvas: 9:16 (1080p); target length 30-60 s.
+- Structure: hype open; highlights on beats; numbers; see you next year.
+
+## Steps
+1. `get_timeline`: read fps, canvas, and `canGenerate`. If the canvas is not 9:16, call `set_project_settings` with `{"aspectRatio": "9:16", "quality": "1080p"}` before placing anything.
+2. `get_media`: sort the footage into roles (event clips, music). Note durations and `hasAudio`. If the project is empty, check `get_assets` for the user's brand and music files, then ask for footage rather than inventing it.
+3. Place the music on its own audio track with `add_clips` (or use the user's track; ask if there is none). For generated music: `list_models` type audio, quote with `dryRun: true`, generate only after the user approves the credits.
+4. `detect_beats` on the music's mediaRef. Cut on downbeats: convert each time to frames (seconds × fps).
+5. Lay the visuals end to end with `add_clips`, each entry's `startFrame`/`endFrame` spanning one beat interval (one beat per shot, two for speakers). Use `source` to pick each shot's best moment.
+6. Hook (0 to 2.5 s): `add_texts` with one entry `{"startFrame": {start}, "endFrame": {end}, "content": "WE DID THAT.", "transform": {"y": 0.14}, "style": {"fontName": "Poppins-Bold", "fontSize": 57, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}, "background": {"enabled": true, "color": "#000000", "opacity": 0.45, "cornerRadius": 22, "padding": {"x": 30, "y": 16}}}, "animation": "punchIn"}` (start 0, end ≈ 2.5 s in frames). Rewrite the words from the footage: a question, a number, or a bold claim in at most 7 words, broken into two short lines with \n so it never wraps over the speaker's face.
+7. Stat: `add_texts` with the number as content and animation `countUp` (e.g. `1,200 attendees`) at `transform.y` 0.45, 2 s, then a small label line under it.
+8. `add_transitions` with type `whip_pan` (durationFrames ≈ 0.3 s, `direction` following the movement) between event sections.
+9. Grade (bold, saturated social look): `apply_color` on all footage clips with `{"contrast": 1.18, "saturation": 1.2, "vibrance": 0.2, "blacks": -0.08}`. Check skin with `inspect_color` on the main face shot and pull back saturation if it looks orange.
+10. End card (last 2 s): `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "See you in 2027", "transform": {"y": 0.42}, "style": {"fontName": "Poppins-Bold", "fontSize": 64, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}, "background": {"enabled": true, "color": "#000000", "opacity": 0.45, "cornerRadius": 22, "padding": {"x": 30, "y": 16}}}, "animation": "popIn"}`. Use the user's real call to action, offer, or handle; never invent prices or claims.
+11. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
+12. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+
+## Adapting to new footage
+- Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.
+- Frame values are written as {start}/{end}: compute them from the fps and the cut you made (seconds × fps).
+- fontSize is in 1080-line reference points and scales with canvas height (×1.78 on 1080×1920). Keep every line inside 90% of the width: shorten the words or lower the size rather than letting a title wrap onto a face.
+- Keep the measured defaults (positions, sizes, presets, grade) unless the footage needs otherwise; say what you changed.
+- Paid generation (video, image, music) is optional in every step: quote it with `dryRun: true` and ask before spending credits.

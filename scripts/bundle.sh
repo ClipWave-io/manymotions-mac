@@ -122,6 +122,14 @@ if [ "$LOCALIZATION_COUNT" -eq 0 ]; then
   echo "!! no compiled localizations in SwiftPM resource bundle at $RES_BUNDLE" >&2
   exit 1
 fi
+if [ -d "$RES_BUNDLE/Templates" ]; then
+  rm -rf "$APP/Contents/Resources/Templates"
+  cp -R "$RES_BUNDLE/Templates" "$APP/Contents/Resources/"
+else
+  echo "!! missing Templates/ in SwiftPM resource bundle at $RES_BUNDLE" >&2
+  exit 1
+fi
+
 if [ -d "$RES_BUNDLE/Changelog" ]; then
   cp -R "$RES_BUNDLE/Changelog" "$APP/Contents/Resources/"
 else

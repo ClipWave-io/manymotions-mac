@@ -68,6 +68,7 @@ let package = Package(
                 .copy("Resources/MCPB/manymotions.mcpb"),
                 .copy("Resources/Images"),
                 .copy("Resources/Changelog"),
+                .copy("Resources/Templates"),
                 .process("Resources/Localization"),
                 .copy("Resources/Models"),
             ],

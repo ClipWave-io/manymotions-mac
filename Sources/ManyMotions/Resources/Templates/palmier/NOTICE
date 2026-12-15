@@ -1,0 +1,9 @@
+ManyMotions for Mac bundles the following third-party skills, unmodified.
+
+palmier-skills
+Copyright Palmier, Inc. and contributors
+Source: https://github.com/palmier-io/palmier-skills (commit 040e82ffab6f616aec5d1ed4541a1d0260a95613)
+Licensed under the Apache License, Version 2.0 (see LICENSE in this folder).
+
+Each skills/<id>/SKILL.md from that repository is copied as <id>/SKILL.md with no changes.
+meta.json (display titles, tags, and poster hints) is written by ManyMotions and is not part of the original work.
