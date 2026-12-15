@@ -100,6 +100,8 @@ final class EditorViewModel {
     var smoothSlowMotionFailures: [String: String] = [:]
     var speechAnalyzingCount: Int = 0
     var speakerRegistry: [SpeakerRegistryEntry] = []
+    /// Timeline History: automatic snapshots after each committed edit plus named ones, oldest first.
+    var timelineHistory: [TimelineHistorySnapshot] = []
     var multicamGroups: [MulticamSource] = [] {
         didSet {
             if multicamGroups != oldValue { deadAirMaskCache.reset() }
@@ -355,8 +357,9 @@ final class EditorViewModel {
         mediaVisualCache.onDeadAirCacheInvalidated = { [weak self] in
             self?.deadAirMaskCache.reset()
         }
-        undo.onActionCommitted = { [weak self] in
+        undo.onActionCommitted = { [weak self] actionName in
             self?.captureCommittedEdit()
+            self?.recordHistorySnapshot(actionName: actionName)
         }
 
         // Re-check media presence when the app regains focus: a user may have

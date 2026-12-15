@@ -11,6 +11,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case createTimeline = "create_timeline"
     case setActiveTimeline = "set_active_timeline"
     case manageMarkers = "manage_markers"
+    case manageHistory = "manage_history"
     case setProjectSettings = "set_project_settings"
     case exportProject = "export_project"
     case manageExports = "manage_exports"
@@ -139,6 +140,19 @@ enum ToolDefinitions {
                     "color": ["type": "string", "description": "#RGB, #RRGGBB, or #RRGGBBAA."],
                     "comment": ["type": "string"],
                     "status": ["type": "string", "enum": ["open", "review", "resolved"]],
+                ],
+                required: ["action"]
+            )
+        ),
+        AgentTool(
+            name: .manageHistory,
+            description: "Timeline History: every committed edit of a timeline is snapshotted automatically, and named snapshots mark checkpoints. action=list returns the snapshots of the active timeline (or timelineId), newest first, each with snapshotId, name (named) or edit (the action that produced it), createdAt, totalFrames, and clipCount. action=create saves the active timeline's current state under a name (1–80 characters) — do this before a risky multi-step restructure so the user can go back. action=restore replaces the snapshot's timeline with that state as one undoable edit (a deleted timeline comes back as a new tab) and switches to it; re-read get_timeline afterwards because clip ids revert to the snapshot's. action=delete removes a named snapshot (automatic ones age out on their own). History is saved with the project.",
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["list", "create", "restore", "delete"]],
+                    "name": ["type": "string", "description": "create only. Snapshot name."],
+                    "snapshotId": ["type": "string", "description": "restore/delete. From action=list."],
+                    "timelineId": ["type": "string", "description": "list only. Defaults to the active timeline."],
                 ],
                 required: ["action"]
             )

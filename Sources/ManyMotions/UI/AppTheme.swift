@@ -436,6 +436,8 @@ enum AppTheme {
         static let timelineBadgeMinWidth: CGFloat = 16
         static let timelineDotSize: CGFloat = 5
         static let updateOverlayWidth: CGFloat = 640
+        static let historyPopoverWidth: CGFloat = 340
+        static let historyListMaxHeight: CGFloat = 320
     }
 
     enum Onboarding {

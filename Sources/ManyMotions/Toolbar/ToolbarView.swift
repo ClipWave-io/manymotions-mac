@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ToolbarView: View {
     @Environment(EditorViewModel.self) var editor
+    @State private var historyPresented = false
 
     var body: some View {
         HStack(spacing: AppTheme.Spacing.md) {
@@ -13,6 +14,12 @@ struct ToolbarView: View {
             HStack(spacing: AppTheme.Spacing.md) {
                 toolbarButton("arrow.uturn.backward", help: L10n.string("Undo (⌘Z)"), action: undo)
                 toolbarButton("arrow.uturn.forward", help: L10n.string("Redo (⇧⌘Z)"), action: redo)
+                toolbarButton("clock.arrow.circlepath", help: L10n.string("Timeline History")) {
+                    historyPresented.toggle()
+                }
+                .popover(isPresented: $historyPresented, arrowEdge: .bottom) {
+                    TimelineHistoryPopover()
+                }
             }
 
             toolbarDivider

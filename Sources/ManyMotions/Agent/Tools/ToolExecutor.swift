@@ -369,6 +369,7 @@ final class ToolExecutor {
         case .createTimeline:     return try createTimeline(editor, args)
         case .setActiveTimeline:  return try setActiveTimeline(editor, args)
         case .manageMarkers:      return try manageMarkers(editor, args)
+        case .manageHistory:      return try manageHistory(editor, args)
         case .readSkill:     return readSkill(args)
         case .manageSkills:  return try await manageSkills(args)
         case .manageProject:
