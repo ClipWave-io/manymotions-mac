@@ -57,6 +57,24 @@ App PUTs the raw bytes to `uploadUrl` with exactly `headers`, then uses `fileUrl
 `id` (= ManyMotions model id the server understands in `/generations`), `kind` (`video|image|audio|upscale`), `displayName`, `providerIconKey`, `providerName`, `description`, `allowedEndpoints`, `responseShape`, `uiCapabilities`, pricing fields in **ManyMotions credits** (`creditsPerSecond`, `audioDiscountRate`, `creditsPerImage`, `qualities`, `audioPricing`, `creditsPerSecondUpscale`, `upscalePricing`), `paidOnly`.
 The app's estimate (`CostEstimator`) must equal what `/generations` charges. Excluded: Higgsfield app-only models.
 
+Optional caps (client note 14): `video.caps.sourceVideoModes`, `video.caps.targetLanguages`, `image.caps.supportsTransparentBackground`, `audio.caps.modes`, plus `audio.caps.minSeconds` / `maxSeconds` (source length). Today GPT Image entries carry `supportsTransparentBackground: true` (same price), no generator lists `sourceVideoModes` or `targetLanguages`.
+
+### 4a. Cloud tools
+
+Catalogue entries with ids `manymotions/…`, of the usual kinds, priced like every other entry (fields above):
+
+| id | kind / caps | params the server reads | result |
+|---|---|---|---|
+| `manymotions/remove-object/video` | video, `requiresSourceVideo`, `supportsPrompt`, `maxSourceVideoSeconds: 5`, `maxReferenceVideos: 1` (`referenceTagNoun: "Mask"`), `creditsPerSecond {"":105}` | `sourceVideoURL`, `duration` (billing seconds), and either `prompt` (what to remove) or a mask video (white = remove) as `referenceVideoURLs[0]` or `maskURL` | video (mp4) |
+| `manymotions/remove-background/video` | video, `requiresSourceVideo`, `supportsPrompt: false`, `maxSourceVideoSeconds: 30`, `{"":37.5}` | `sourceVideoURL`, `duration` | ProRes 4444 `.mov` with alpha, sound kept |
+| `manymotions/smart-mask/video` | video, `requiresSourceVideo`, `supportsPrompt`, `maxSourceVideoSeconds: 60`, `{"":14.0625}` | `sourceVideoURL`, `duration`, `prompt` (what to track, comma-separated for several) | black-and-white mask video (white = object) |
+| `manymotions/remove-object/image` | image, `supportsImageReference`, `maxImages: 1`, `creditsPerImage {"":5}` | `imageURLs[0]` = picture, and `prompt` or a mask as `imageURLs[1]` / `maskURL` | PNG |
+| `manymotions/remove-background/image` | image, `supportsTransparentBackground`, `{"":13.5}` | `imageURLs[0]` | PNG with alpha |
+| `manymotions/stem-separation` | audio, `category: "cleanup"`, `inputs: ["audio","video"]`, `modes: ["stem-separation"]`, `minSeconds 1`, `maxSeconds 600`, `audioPricing {"mode":"perSecond","rate":2.5}` | `mode: "stem-separation"`, `sourceURL` (audio or video), `durationSeconds` | `resultStems` roles `voice`, `music`, `sfx` |
+| `manymotions/music-stems` | same, `minSeconds 10`, `rate 0.525` | same | `resultStems` roles `voice`, `drums`, `bass`, `other` |
+
+Source-media tools charge the seconds the app sends (`duration` / `durationSeconds`); the server probes the file and answers 400 if it is longer by more than 1 s. `params.mode`, `params.targetLanguage` and `params.transparentBackground` are refused (400) on entries that do not list them.
+
 ## 5. Generations
 
 `POST /generations {"model":"<catalog id>","params":{…BackendGenerationParams JSON exactly as the app encodes it…},"projectId":"<uuid>"?}` → `{"jobId":"<id>"}`
@@ -64,8 +82,15 @@ Charges credits up front (402 `insufficient_credits` if not enough), runs the jo
 `POST /generations/enhance {"sourceJobId"}` → `{"jobId"}` (re-run a `draft:true` video at full quality; may return 400 `invalid_request` if unsupported).
 `GET /generations/<jobId>` →
 `{"_id":"…","status":"queued|running|succeeded|failed","resultUrls":["https://…"],"errorMessage":null,"costCredits":120,"refundedCredits":0,"completedAt":1765000000000}`
+Stem separation jobs also return `"resultStems":[{"role":"voice","url":"https://…"},{"role":"music","url":"https://…"},{"role":"sfx","url":"https://…"}]` (`resultUrls` = the same URLs in that order). Stem jobs take two provider passes and only advance while the app polls.
 The app polls every 2 s while the job is active (backs off to 5 s after 2 minutes). Server must advance/refresh provider status on GET.
 `GET /generations/activity?projectId=<uuid>` → `[{"id","kind":"generation|failed|refund","model","credits","createdAt"}]` newest first, max 200.
+
+## 5a. Voices
+
+`GET /voices?model=<audio model id>&query=&gender=female|male&language=en&page=1` (no auth needed, like `/models`) →
+`{"voices":[{"id":"George","name":"George","gender":"male","language":"en","accent":"british","age":"middle_aged","description":"Warm, captivating storyteller","category":"premade","previewUrl":"https://…mp3"}],"hasMore":false}`
+`id` is the value to send as `params.voice`. Every query word must appear in name, description, accent, gender or language; pages of 20, `page` 1-50. Unknown model → 400 `invalid_request`; a model without voices → empty list. Today: the 12 voices of `fal-ai/elevenlabs/tts/eleven-v3` (`supportsVoiceSearch` is not set: the catalogue's `voices` list stays the full set of accepted ids).
 
 ## 6. Agent (built-in chat)
 
@@ -107,4 +132,6 @@ Written by the Mac client (branch `manymotions`). Items marked **server** need a
 11. **Error codes.** Unknown `error.code` values are mapped by HTTP status (401 → unauthenticated, 402 → insufficient_credits, 403 → paid_plan_required, 404 → not_found, 429 → rate_limited, other 4xx → invalid_request, 5xx → internal). The `message` is shown to the user verbatim.
 12. **Billing URL allowlist** in the app: manymotions.com, www.manymotions.com, dev.manymotions.com, checkout.stripe.com, billing.stripe.com, whop.com (https only). Any other host is refused.
 13. **server — stem separation.** The app's Agent accepts `generate_audio` with `sourceClipId` (separate a timeline clip into voice, music, and effects). No catalogue audio model offers it yet, so the app answers "not available yet" without sending anything. To enable it: list a model whose `caps.modes` contains `"stem-separation"`, accept `params.mode: "stem-separation"` with `sourceURL` (the clip's visible span, uploaded by the app), and return one result URL per stem with its role, e.g. `resultStems: [{"role":"voice","url":…},{"role":"music","url":…},{"role":"sfx","url":…}]`. The app will then place each stem on its own audio track as one undoable step.
+13a. **server — done (15/12/2026).** Two models offer `stem-separation`: `manymotions/stem-separation` (voice, music, sfx; listed first) and `manymotions/music-stems` (voice, drums, bass, other). Send `{"kind":"audio","mode":"stem-separation","sourceURL":…,"durationSeconds":…}`; read `resultStems`. See §4a and §5.
 14. **server — new optional caps and params.** The catalogue may now carry `video.caps.sourceVideoModes` (e.g. `["edit","extend"]`), `video.caps.targetLanguages` (dubbing models), `image.caps.supportsTransparentBackground`, and `audio.caps.modes`. When the user picks them the app sends `params.mode` (video and audio), `params.targetLanguage` (video), and `params.transparentBackground` (image) in `POST /generations`. Models without these caps are refused in the app before any request.
+14a. **server — done (15/12/2026).** The caps above are in the catalogue where a model supports them (§4 and §4a); the server refuses the params on models that do not list them. `GET /voices` is live (§5a).
