@@ -24,10 +24,10 @@ Raw making-of shots with hand-written labels and quick speed-ups, ending on the 
 3. Place the footage in story order with `add_clips`: result flash (1 s), process in order, result.
 4. Trim each clip to 1-2 s with `source: [start, end]`, keeping the moment of action, not the run-up.
 5. `edit_speed` with `action: "curve"`, `preset: "speed_up"`, and `smoothSlowMotion: true` on long process clips.
-6. Notes: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "day 3: everything broke", "transform": {"y": 0.14}, "style": {"fontName": "PermanentMarker-Regular", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "typewriter"}` over key steps.
+6. Notes: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "day 3: everything broke", "transform": {"y": 0.1}, "style": {"fontName": "PermanentMarker-Regular", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "typewriter"}` over key steps.
 7. Grade (faded film with lifted blacks): `apply_color` on all footage clips with `{"contrast": 0.92, "saturation": 0.82, "temperature": 7400, "masterCurve": [[0, 0.07], [0.5, 0.52], [1, 0.94]], "shadowsHue": 40, "shadowsAmount": 0.12}`. Check skin with `inspect_color` on the main face shot and pull back saturation if it looks orange.
 8. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-9. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+9. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

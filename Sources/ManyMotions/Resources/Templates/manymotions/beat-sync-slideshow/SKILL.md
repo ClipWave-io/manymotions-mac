@@ -28,7 +28,7 @@ Photos snap on every beat with alternating Ken Burns and a zoom transition on th
 7. `apply_motion` preset `ken_burns` on every photo, alternating `direction` (left, right, up, down) so neighbours never drift the same way; `intensity` 0.8 for portraits, 1.2 for landscapes.
 8. `add_transitions` with type `zoom` (durationFrames ≈ 0.3 s, `direction` following the movement) on the drop.
 9. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-10. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+10. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

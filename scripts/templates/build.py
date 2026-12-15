@@ -24,7 +24,7 @@ PALMIER_COMMIT = "040e82ffab6f616aec5d1ed4541a1d0260a95613"
 # Font sizes are in the app's 1080-line reference points: they render scaled by canvas height / 1080,
 # so a 1080x1920 canvas draws them 1.78x larger; sizes here are picked per aspect so lines fit 90% width.
 ZONES = {
-    "9:16": {"title": 0.14, "middle": 0.45, "captions": 0.7, "cta": 0.42, "lower": 0.78, "size": 72, "caption_size": 72},
+    "9:16": {"title": 0.1, "middle": 0.45, "captions": 0.7, "cta": 0.42, "lower": 0.78, "size": 72, "caption_size": 72},
     "1:1": {"title": 0.16, "middle": 0.5, "captions": 0.8, "cta": 0.5, "lower": 0.82, "size": 92, "caption_size": 60},
     "4:5": {"title": 0.16, "middle": 0.48, "captions": 0.78, "cta": 0.46, "lower": 0.82, "size": 80, "caption_size": 64},
     "16:9": {"title": 0.5, "middle": 0.5, "captions": 0.86, "cta": 0.5, "lower": 0.8, "size": 120, "caption_size": 54},

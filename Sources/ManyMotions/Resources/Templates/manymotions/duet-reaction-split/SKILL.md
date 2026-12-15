@@ -24,7 +24,7 @@ Original on top, reaction underneath, both full width. Use for duets and side-by
 3. `apply_layout` with `layout: "top_bottom"` and one slot per source (source in top, reaction in bottom). Use `anchorY` around 0.35 on faces so foreheads are not cropped. 
 4. `add_captions` with `{"preset": "minimal", "transform": {"y": 0.7}}`. Keep the preset's typography; only move `transform.y` if something else owns that band.
 5. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-6. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+6. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Notes
 - Sync the reaction to the source with `sync_clips` mode audio when both have the same sound.

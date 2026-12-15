@@ -24,10 +24,10 @@ A customer question shown as a comment bubble, answered on camera. Use for FAQ a
 3. Place the A-roll with `add_clips` (omit trackIndex so it gets its own track), in story order.
 4. `get_transcript` (granularity `segments` first) to find the best take of each line. Drop false starts and repeated takes with `remove_words` by index ranges, then remove fillers with `remove_words` `matches: ["um", "uh"]` and `cutAggressiveness: "tight"`.
 5. `remove_silence` with `scope: "internal"` and `minimumPauseSeconds: 0.35` to keep the pace up; then `scope: "leading"` so the first word lands on frame 0.
-6. Question bubble: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "\"Does it work offline?\"", "transform": {"y": 0.14}, "style": {"fontName": "Poppins-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "popIn"}` over the first 3 s.
+6. Question bubble: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "\"Does it work offline?\"", "transform": {"y": 0.1}, "style": {"fontName": "Poppins-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "popIn"}` over the first 3 s.
 7. `add_captions` with `{"preset": "darkPillHighlight", "transform": {"y": 0.7}}`. Start them after the hook title ends (`startFrame`) so the two never stack. Keep the preset's typography; only move `transform.y` if something else owns that band.
 8. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-9. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+9. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Notes
 - Give the bubble `style.background` white with cornerRadius 24 and black text.

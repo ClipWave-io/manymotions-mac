@@ -28,7 +28,7 @@ GRWM with a chatty voiceover over getting-ready shots, speed-ups on routine step
 7. `add_transitions` with type `zoom` (durationFrames ≈ 0.3 s, `direction` following the movement) into the final look.
 8. Grade (soft pastel glow): `apply_color` on all footage clips with `{"exposure": 0.1, "contrast": 0.9, "saturation": 0.92, "highsHue": 330, "highsAmount": 0.1, "masterCurve": [[0, 0.05], [1, 0.97]]}`. Check skin with `inspect_color` on the main face shot and pull back saturation if it looks orange.
 9. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-10. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+10. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

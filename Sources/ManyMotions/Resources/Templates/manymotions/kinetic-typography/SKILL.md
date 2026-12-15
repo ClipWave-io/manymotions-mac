@@ -27,7 +27,7 @@ Words slam in on the beat over a solid or footage background: one to three words
 6. Words: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "MAKE", "transform": {"y": 0.45}, "style": {"fontName": "Anton-Regular", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "punchIn"}` over one beat per entry (MAKE / IT / MOVE …), alternate size 1× and 1.6×.
 7. `apply_motion` preset `shake`, `durationFrames: 6` on the loudest hits.
 8. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-9. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+9. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Notes
 - Background: `import_media` with `matte` hex #0B0B0F; swap to footage for a second pass.

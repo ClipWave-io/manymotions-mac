@@ -23,9 +23,9 @@ POV text at the top over a single situational shot or two, with the punchline as
 2. `get_media`: sort the footage into roles (1-3 situational shots). Note durations and `hasAudio`. If the project is empty, check `get_assets` for the user's brand and music files, then ask for footage rather than inventing it.
 3. Place the footage in story order with `add_clips`: hook shot first, then the body, then the closing shot.
 4. Trim each clip to 2-5 s with `source: [start, end]`, keeping the moment of action, not the run-up.
-5. POV line: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "POV: you finally fixed the bug at 3am", "transform": {"y": 0.14}, "style": {"fontName": "Helvetica-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "typewriter"}` over the whole video.
+5. POV line: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "POV: you finally fixed the bug at 3am", "transform": {"y": 0.1}, "style": {"fontName": "Helvetica-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "typewriter"}` over the whole video.
 6. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-7. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.14, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+7. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.
