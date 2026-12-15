@@ -10,10 +10,12 @@
 "%@ exported with 1 warning." = "%@ exported with 1 warning.";
 "%@ is ready." = "%@ is ready.";
 "%@ model not available" = "%@ model not available";
+"%@ moved from %@ to %@." = "%@ moved from %@ to %@.";
 "%@ · %@" = "%@ · %@";
 "%@ · %lld" = "%@ · %lld";
 "%@, %lld skills" = "%@, %lld skills";
 "%@: %@." = "%@: %@.";
+"%@× at %lld%%" = "%@× at %lld%%";
 "%lld / %lld credits" = "%lld / %lld credits";
 "%lld Lottie animations are ready in ManyMotions." = "%lld Lottie animations are ready in ManyMotions.";
 "%lld audio clips are ready in ManyMotions." = "%lld audio clips are ready in ManyMotions.";
@@ -65,8 +67,10 @@
 "Account settings" = "Account settings";
 "Action Safe" = "Action Safe";
 "Activity unavailable" = "Activity unavailable";
+"Add Marker" = "Add Marker";
 "Add Marker (M)" = "Add Marker (M)";
 "Add Range to Chat" = "Add Range to Chat";
+"Add Shortcut" = "Add Shortcut";
 "Add Text" = "Add Text";
 "Add a comment" = "Add a comment";
 "Add an Anthropic API key or credits to use this model." = "Add an Anthropic API key or credits to use this model.";
@@ -133,6 +137,7 @@
 "Both" = "Both";
 "Bottom" = "Bottom";
 "Browse Community Skills ↗" = "Browse Community Skills ↗";
+"Bullet Time" = "Bullet Time";
 "Buy" = "Buy";
 "Buy $%lld" = "Buy $%lld";
 "Buy more" = "Buy more";
@@ -193,6 +198,7 @@
 "Clean Up Voice…" = "Clean Up Voice…";
 "Clear Filters" = "Clear Filters";
 "Clear Finished" = "Clear Finished";
+"Clear In and Out" = "Clear In and Out";
 "Clear Range" = "Clear Range";
 "Clear Search" = "Clear Search";
 "Clear cache" = "Clear cache";
@@ -260,7 +266,10 @@
 "Credits cover AI generation and chat." = "Credits cover AI generation and chat.";
 "Crop" = "Crop";
 "Crop applies to one clip at a time" = "Crop applies to one clip at a time";
+"Current" = "Current";
+"Curve" = "Curve";
 "Curves" = "Curves";
+"Custom" = "Custom";
 "Custom Aspect Ratio" = "Custom Aspect Ratio";
 "Custom…" = "Custom…";
 "Cut" = "Cut";
@@ -282,6 +291,7 @@
 "Delete Project?" = "Delete Project?";
 "Delete Selected Projects?" = "Delete Selected Projects?";
 "Delete Skill" = "Delete Skill";
+"Delete Snapshot" = "Delete Snapshot";
 "Delete Timeline" = "Delete Timeline";
 "Delete from history" = "Delete from history";
 "Delete keyframe" = "Delete keyframe";
@@ -324,6 +334,8 @@
 "Downloads a %@ on-device model so you can search media visually." = "Downloads a %@ on-device model so you can search media visually.";
 "Draft" = "Draft";
 "Draft already enhanced or cache unavailable" = "Draft already enhanced or cache unavailable";
+"Drag points to change speed. Double-click to add a point." = "Drag points to change speed. Double-click to add a point.";
+"Drag the marked range to the timeline" = "Drag the marked range to the timeline";
 "Drag to add or shape a point · double-click to remove" = "Drag to add or shape a point · double-click to remove";
 "Drop files here or import from disk" = "Drop files here or import from disk";
 "Dubbing" = "Dubbing";
@@ -348,6 +360,7 @@
 "Edit model not available" = "Edit model not available";
 "Edit supports up to %llds (this is %llds)" = "Edit supports up to %llds (this is %llds)";
 "Editing" = "Editing";
+"Edits to this timeline appear here." = "Edits to this timeline appear here.";
 "Edit…" = "Edit…";
 "Edit… (Paid)" = "Edit… (Paid)";
 "Education and tutorials" = "Education and tutorials";
@@ -407,6 +420,7 @@
 "Font Case" = "Font Case";
 "Footage" = "Footage";
 "For" = "For";
+"Format" = "Format";
 "Format References" = "Format References";
 "Forward" = "Forward";
 "Founder" = "Founder";
@@ -435,6 +449,8 @@
 "Generate video, image, or audio with different models and settings. Drag assets from the media panel above into the reference frame." = "Generate video, image, or audio with different models and settings. Drag assets from the media panel above into the reference frame.";
 "Generate · %lld credits" = "Generate · %lld credits";
 "Generate · 1 credit" = "Generate · 1 credit";
+"Generates in-between frames by blending neighbors so slowed footage plays smoothly." = "Generates in-between frames by blending neighbors so slowed footage plays smoothly.";
+"Generates in-between frames with on-device motion interpolation so slowed footage plays smoothly." = "Generates in-between frames with on-device motion interpolation so slowed footage plays smoothly.";
 "Generating…" = "Generating…";
 "Generation Failed" = "Generation Failed";
 "Generation Input" = "Generation Input";
@@ -447,6 +463,8 @@
 "Getting the search model ready." = "Getting the search model ready.";
 "GitHub" = "GitHub";
 "Glow" = "Glow";
+"Go to End" = "Go to End";
+"Go to Start" = "Go to Start";
 "Go to next keyframe" = "Go to next keyframe";
 "Go to previous keyframe" = "Go to previous keyframe";
 "Google" = "Google";
@@ -456,9 +474,12 @@
 "Grid 4×4" = "Grid 4×4";
 "Grouped" = "Grouped";
 "Hacker News" = "Hacker News";
+"Hand (H)" = "Hand (H)";
+"Hand Tool" = "Hand Tool";
 "Hard Light" = "Hard Light";
 "Height" = "Height";
 "Help" = "Help";
+"Hero" = "Hero";
 "Hide Guides" = "Hide Guides";
 "Hide Info" = "Hide Info";
 "Hide Timeline Tabs" = "Hide Timeline Tabs";
@@ -508,6 +529,7 @@
 "Integration with your own agent" = "Integration with your own agent";
 "Integrations" = "Integrations";
 "Intensity" = "Intensity";
+"Interpolating…" = "Interpolating…";
 "Invert Colors" = "Invert Colors";
 "Inverted" = "Inverted";
 "Italic" = "Italic";
@@ -517,6 +539,7 @@
 "Keep Skill" = "Keep Skill";
 "Keep the best takes" = "Keep the best takes";
 "Keeps this much audio before and after detected speech." = "Keeps this much audio before and after detected speech.";
+"Keyboard Layout" = "Keyboard Layout";
 "Keyboard Shortcuts" = "Keyboard Shortcuts";
 "Keyframes" = "Keyframes";
 "LUTs" = "LUTs";
@@ -570,15 +593,23 @@
 "Manage credits" = "Manage credits";
 "Manage subscription" = "Manage subscription";
 "Manual setup" = "Manual setup";
+"ManyMotions" = "ManyMotions";
+"ManyMotions Project" = "ManyMotions Project";
+"ManyMotions couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "ManyMotions couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable.";
+"ManyMotions couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "ManyMotions couldn't load this source file. It may be missing, on an ejected drive, or unreadable.";
+"ManyMotions loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "ManyMotions loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format.";
 "Mark Beats" = "Mark Beats";
-"Mark Range End" = "Mark Range End";
-"Mark Range Start" = "Mark Range Start";
+"Mark In" = "Mark In";
+"Mark In (I)" = "Mark In (I)";
+"Mark Out" = "Mark Out";
+"Mark Out (O)" = "Mark Out (O)";
 "Mark Silence" = "Mark Silence";
 "Mark Speakers" = "Mark Speakers";
 "Marker %lld" = "Marker %lld";
 "Marker name" = "Marker name";
 "Markers" = "Markers";
 "Marketer" = "Marketer";
+"Marking" = "Marking";
 "Master Audio Meter" = "Master Audio Meter";
 "Master — defines the group's clock and transcript." = "Master — defines the group's clock and transcript.";
 "Match Timeline" = "Match Timeline";
@@ -598,6 +629,7 @@
 "Media workspace layout" = "Media workspace layout";
 "Medium" = "Medium";
 "Mic" = "Mic";
+"Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone." = "Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone.";
 "Midpoint" = "Midpoint";
 "Minimal" = "Minimal";
 "Minimum Pause" = "Minimum Pause";
@@ -608,10 +640,12 @@
 "Models" = "Models";
 "Modified" = "Modified";
 "Moments" = "Moments";
+"Montage" = "Montage";
 "Mood" = "Mood";
 "More" = "More";
 "More skill actions" = "More skill actions";
 "Motion Blur" = "Motion Blur";
+"Mouse" = "Mouse";
 "Move Clip to New Track" = "Move Clip to New Track";
 "Move playhead inside the clip" = "Move playhead inside the clip";
 "Move to Folder" = "Move to Folder";
@@ -692,10 +726,6 @@
 "Overlay" = "Overlay";
 "Overline" = "Overline";
 "Padding" = "Padding";
-"ManyMotions Project" = "ManyMotions Project";
-"ManyMotions couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable." = "ManyMotions couldn't load this clip's source file. It may be missing, on an ejected drive, or unreadable.";
-"ManyMotions couldn't load this source file. It may be missing, on an ejected drive, or unreadable." = "ManyMotions couldn't load this source file. It may be missing, on an ejected drive, or unreadable.";
-"ManyMotions loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format." = "ManyMotions loaded this clip's source file but couldn't prepare it for playback. The file may be corrupt or in an unsupported format.";
 "Paste" = "Paste";
 "Paste Clip Settings" = "Paste Clip Settings";
 "Paste Settings" = "Paste Settings";
@@ -717,9 +747,11 @@
 "Pop In" = "Pop In";
 "Portrait (9:16)" = "Portrait (9:16)";
 "Position" = "Position";
+"Premiere Pro" = "Premiere Pro";
 "Preparing" = "Preparing";
 "Preparing…" = "Preparing…";
 "Presence" = "Presence";
+"Preset" = "Preset";
 "Press M in the timeline to add a marker." = "Press M in the timeline to add a marker.";
 "Preview" = "Preview";
 "Privacy & Diagnostics" = "Privacy & Diagnostics";
@@ -735,11 +767,15 @@
 "Quick questions" = "Quick questions";
 "Quit ManyMotions" = "Quit ManyMotions";
 "Radius" = "Radius";
+"Ramp In" = "Ramp In";
+"Ramp Out" = "Ramp Out";
 "Range" = "Range";
 "Razor (C)" = "Razor (C)";
 "Razor Tool" = "Razor Tool";
 "Re-render the same motion at full quality in 1080p" = "Re-render the same motion at full quality in 1080p";
 "Reasoning effort" = "Reasoning effort";
+"Record Audio at Playhead" = "Record Audio at Playhead";
+"Recording couldn't start: %@" = "Recording couldn't start: %@";
 "Redetect Beats" = "Redetect Beats";
 "Redo" = "Redo";
 "Redo (⇧⌘Z)" = "Redo (⇧⌘Z)";
@@ -764,6 +800,8 @@
 "Remove API key" = "Remove API key";
 "Remove Dead Air" = "Remove Dead Air";
 "Remove Marker" = "Remove Marker";
+"Remove Point" = "Remove Point";
+"Remove Shortcut" = "Remove Shortcut";
 "Remove background sound and keep speech" = "Remove background sound and keep speech";
 "Remove filler words" = "Remove filler words";
 "Remove from Queue" = "Remove from Queue";
@@ -794,6 +832,8 @@
 "Resolved" = "Resolved";
 "Restart ManyMotions" = "Restart ManyMotions";
 "Restart ManyMotions to apply this change." = "Restart ManyMotions to apply this change.";
+"Restore" = "Restore";
+"Restore Preset" = "Restore Preset";
 "Retry" = "Retry";
 "Retry Download" = "Retry Download";
 "Reveal in Finder" = "Reveal in Finder";
@@ -804,6 +844,10 @@
 "Ripple Insert" = "Ripple Insert";
 "Ripple Timeline Markers" = "Ripple Timeline Markers";
 "Ripple Trim" = "Ripple Trim";
+"Ripple Trim End to Playhead" = "Ripple Trim End to Playhead";
+"Ripple Trim End to Playhead (W)" = "Ripple Trim End to Playhead (W)";
+"Ripple Trim Start to Playhead" = "Ripple Trim Start to Playhead";
+"Ripple Trim Start to Playhead (Q)" = "Ripple Trim Start to Playhead (Q)";
 "Ripple-deletes every silent section; downstream clips close the gaps." = "Ripple-deletes every silent section; downstream clips close the gaps.";
 "Rotation" = "Rotation";
 "Roundness" = "Roundness";
@@ -821,6 +865,7 @@
 "Save As…" = "Save As…";
 "Save Changes" = "Save Changes";
 "Save Range as Media" = "Save Range as Media";
+"Save Snapshot" = "Save Snapshot";
 "Save as Audio" = "Save as Audio";
 "Save as Media" = "Save as Media";
 "Save this project to view activity" = "Save this project to view activity";
@@ -903,9 +948,12 @@
 "Skip Backward" = "Skip Backward";
 "Skip Forward" = "Skip Forward";
 "Slide Up" = "Slide Up";
+"Slow Down" = "Slow Down";
 "Small" = "Small";
 "Smart search" = "Smart search";
 "Smooth" = "Smooth";
+"Smooth Slow Motion" = "Smooth Slow Motion";
+"Snapshot name" = "Snapshot name";
 "Soft Light" = "Soft Light";
 "Sound Effects" = "Sound Effects";
 "Source" = "Source";
@@ -917,6 +965,8 @@
 "Speech Padding" = "Speech Padding";
 "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms." = "Speech is detected on-device in the background. Dims quiet, speech-free spans on timeline waveforms.";
 "Speed" = "Speed";
+"Speed Ramp" = "Speed Ramp";
+"Speed Up" = "Speed Up";
 "Spill" = "Spill";
 "Split at Playhead" = "Split at Playhead";
 "Split at Playhead (⌘K)" = "Split at Playhead (⌘K)";
@@ -924,6 +974,7 @@
 "Square (1:1)" = "Square (1:1)";
 "Start creating" = "Start creating";
 "Start creating, or explore these to get the most out of ManyMotions." = "Start creating, or explore these to get the most out of ManyMotions.";
+"Start from the shortcuts of the editor you know." = "Start from the shortcuts of the editor you know.";
 "Starts %@s into the group's clock; matched the master with %@%% confidence." = "Starts %@s into the group's clock; matched the master with %@%% confidence.";
 "Status Filter" = "Status Filter";
 "Status: %@" = "Status: %@";
@@ -931,6 +982,7 @@
 "Step Backward" = "Step Backward";
 "Step Forward" = "Step Forward";
 "Stop" = "Stop";
+"Stop Recording" = "Stop Recording";
 "Stop editing crop on canvas" = "Stop editing crop on canvas";
 "Stopped" = "Stopped";
 "Storage" = "Storage";
@@ -971,6 +1023,7 @@
 "The export" = "The export";
 "The marker comment changed while you were editing. Review it and try again." = "The marker comment changed while you were editing. Review it and try again.";
 "The project will be moved to the Trash." = "The project will be moved to the Trash.";
+"The recording couldn't be added: %@" = "The recording couldn't be added: %@";
 "The selected model refused this request. Revise the prompt and try again." = "The selected model refused this request. Revise the prompt and try again.";
 "The selected projects will be moved to the Trash." = "The selected projects will be moved to the Trash.";
 "The timeline settings changed. Close this sheet and try again." = "The timeline settings changed. Close this sheet and try again.";
@@ -989,6 +1042,7 @@
 "Timecode" = "Timecode";
 "Timeline" = "Timeline";
 "Timeline Format" = "Timeline Format";
+"Timeline History" = "Timeline History";
 "Timeline colors" = "Timeline colors";
 "Timelines" = "Timelines";
 "Tint" = "Tint";
@@ -1012,9 +1066,8 @@
 "Translate speech into another language" = "Translate speech into another language";
 "Trim (T)" = "Trim (T)";
 "Trim End to Playhead" = "Trim End to Playhead";
-"Trim End to Playhead (W)" = "Trim End to Playhead (W)";
 "Trim Start to Playhead" = "Trim Start to Playhead";
-"Trim Start to Playhead (Q)" = "Trim Start to Playhead (Q)";
+"Trim Tool" = "Trim Tool";
 "Try Again" = "Try Again";
 "Try again." = "Try again.";
 "Try another search." = "Try another search.";
@@ -1022,6 +1075,7 @@
 "Turn off to skip audio generation." = "Turn off to skip audio generation.";
 "Tutorial" = "Tutorial";
 "Type" = "Type";
+"Type a shortcut" = "Type a shortcut";
 "Typewriter" = "Typewriter";
 "UPPERCASE" = "UPPERCASE";
 "Unable to open Claude Desktop" = "Unable to open Claude Desktop";
@@ -1102,6 +1156,7 @@
 "Workspace layout" = "Workspace layout";
 "X" = "X";
 "X High" = "X High";
+"You changed some shortcuts from this preset." = "You changed some shortcuts from this preset.";
 "You were not charged for this generation" = "You were not charged for this generation";
 "You're all set" = "You're all set";
 "YouTube" = "YouTube";
@@ -1117,7 +1172,10 @@
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
 "Zoom Preview to Cursor" = "Zoom Preview to Cursor";
+"Zoom Timeline to Fit" = "Zoom Timeline to Fit";
 "Zoom to Cursor" = "Zoom to Cursor";
+"Zoom to Fit" = "Zoom to Fit";
+"Zoom to Fit (⇧Z)" = "Zoom to Fit (⇧Z)";
 "args" = "args";
 "by audio" = "by audio";
 "by timecode" = "by timecode";
