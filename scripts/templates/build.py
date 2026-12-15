@@ -24,10 +24,10 @@ PALMIER_COMMIT = "040e82ffab6f616aec5d1ed4541a1d0260a95613"
 # Font sizes are in the app's 1080-line reference points: they render scaled by canvas height / 1080,
 # so a 1080x1920 canvas draws them 1.78x larger; sizes here are picked per aspect so lines fit 90% width.
 ZONES = {
-    "9:16": {"title": 0.1, "middle": 0.45, "captions": 0.7, "cta": 0.42, "lower": 0.78, "size": 72, "caption_size": 72},
-    "1:1": {"title": 0.16, "middle": 0.5, "captions": 0.8, "cta": 0.5, "lower": 0.82, "size": 92, "caption_size": 60},
-    "4:5": {"title": 0.16, "middle": 0.48, "captions": 0.78, "cta": 0.46, "lower": 0.82, "size": 80, "caption_size": 64},
-    "16:9": {"title": 0.5, "middle": 0.5, "captions": 0.86, "cta": 0.5, "lower": 0.8, "size": 120, "caption_size": 54},
+    "9:16": {"behind": 0.36, "title": 0.1, "middle": 0.45, "captions": 0.7, "cta": 0.42, "lower": 0.78, "size": 72, "caption_size": 72},
+    "1:1": {"behind": 0.45, "title": 0.16, "middle": 0.5, "captions": 0.8, "cta": 0.5, "lower": 0.82, "size": 92, "caption_size": 60},
+    "4:5": {"behind": 0.42, "title": 0.16, "middle": 0.48, "captions": 0.78, "cta": 0.46, "lower": 0.82, "size": 80, "caption_size": 64},
+    "16:9": {"behind": 0.45, "title": 0.5, "middle": 0.5, "captions": 0.86, "cta": 0.5, "lower": 0.8, "size": 120, "caption_size": 54},
 }
 
 COLOR_LOOKS = {
@@ -162,11 +162,13 @@ def b_title(t, p):
 
 def b_behind(t, p):
     z = ZONES[t["aspect"]]
-    entry = text_entry(t, p.get("text", "TITLE"), "middle", size=p.get("size", int(z["size"] * 2.1)), font=p.get("font", "Anton-Regular"), anim=p.get("anim", "maskWipe"), pill=False)
+    entry = text_entry(t, p.get("text", "TITLE"), "behind", size=p.get("size", int(z["size"] * 3)), font=p.get("font", "Anton-Regular"), anim=p.get("anim", "maskWipe"), pill=False, color=p.get("color", "#FFD23F"))
     return [
         "Choose the shot where the subject's head sits in the upper half of the frame and stays fairly still for 2-4 s.",
         f"`add_texts` with `behindSubjectClipId` set to that clip and entry `{entry}`: one big word or two short ones, "
-        "placed so the subject overlaps part of the letters (the overlap sells the effect).",
+        "wider than the subject (about 85% of the frame width) and at head-and-shoulder height, so the subject covers only part of "
+        "the letters and the word still reads (the overlap sells the effect). Hold it at least 2 s "
+        "and pick a colour that contrasts with what is behind the subject (yellow on bright streets and skies, white on dark rooms).",
         "`inspect_timeline` 3 frames across the span: the subject must cover the text cleanly. If the mask misses an arm or hair, "
         "use `manage_masks` `update` on the cutout clip's magic mask with extra `points` on the missed area, or `expansion: 4`.",
     ]
@@ -559,7 +561,8 @@ TEMPLATES = [
       [S(roles="music, optional background footage"), B("beats", cut="every beat", pattern="text-only beats: no clip needed if the background is a matte"),
        B("title", label="Words", text="MAKE", anim="punchIn", font="Anton-Regular", zone="middle", span="one beat per entry (MAKE / IT / MOVE …), alternate size 1× and 1.6×"),
        B("motion", preset="shake", frames=6, where="on the loudest hits"), B("review")],
-      ["Background: `import_media` with `matte` hex #0B0B0F; swap to footage for a second pass.", "Alternate `bounce`, `elastic`, `splitLetters` per phrase for variety; keep one font."]),
+      ["Background: `import_media` with `matte` hex #0B0B0F; swap to footage for a second pass.", "Alternate `bounce`, `elastic`, `splitLetters` per phrase for variety; keep one font.",
+       "Over footage, give every word `style.outline` `{\"enabled\": true, \"color\": \"#000000\", \"width\": 6}` and use white or yellow, never a colour close to the product's own."]),
     T("text-behind-subject-intro", "Text Behind Subject Intro", "Typography", ["text behind subject", "title", "intro", "magic mask"], "9:16", "4-8 s",
       "person.and.background.dotted", ["#0A84FF", "#FF375F"],
       "A huge title sits behind the person (they overlap the letters), then the video continues. Use for vlog intros, reels openers, and titles with depth.",

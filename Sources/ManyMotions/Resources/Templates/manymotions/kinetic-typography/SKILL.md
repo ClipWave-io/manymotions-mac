@@ -32,6 +32,7 @@ Words slam in on the beat over a solid or footage background: one to three words
 ## Notes
 - Background: `import_media` with `matte` hex #0B0B0F; swap to footage for a second pass.
 - Alternate `bounce`, `elastic`, `splitLetters` per phrase for variety; keep one font.
+- Over footage, give every word `style.outline` `{"enabled": true, "color": "#000000", "width": 6}` and use white or yellow, never a colour close to the product's own.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.
