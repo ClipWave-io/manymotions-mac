@@ -1332,6 +1332,9 @@ final class TimelineView: NSView, NSPopoverDelegate {
         let interpolationItems: [(Interpolation, String)] = [
             (.linear, L10n.string("Linear")),
             (.smooth, L10n.string("Smooth")),
+            (.easeIn, L10n.string("Ease In")),
+            (.easeOut, L10n.string("Ease Out")),
+            (.overshoot, L10n.string("Overshoot")),
             (.hold, L10n.string("Hold")),
         ]
         for (interpolation, title) in interpolationItems {

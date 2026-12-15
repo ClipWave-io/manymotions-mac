@@ -215,6 +215,16 @@ struct TextAnimateTab: View {
     var body: some View {
         let anim = clip.textAnimation ?? TextAnimation()
         EditorPanelGroup(L10n.string("Animation")) {
+            CaptionStylePresetRow { preset in
+                editor.cancelDebouncedCommit(key: "textHighlight")
+                editor.commitClipProperties(clipIds: targetIds) { clip in
+                    var style = clip.textStyle ?? TextStyle()
+                    var animation = clip.textAnimation
+                    preset.apply(to: &style, animation: &animation)
+                    clip.textStyle = style
+                    clip.textAnimation = animation
+                }
+            }
             CaptionPresetGallery(
                 selection: Binding(
                     get: { anim.preset },

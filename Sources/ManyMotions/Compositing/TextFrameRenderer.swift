@@ -27,15 +27,22 @@ enum TextFrameRenderer {
         let boxes = layoutBoxes(style: style, box: box, renderSize: renderSize)
         let fontSize = CGFloat(style.fontSize) * (renderSize.height / TextLayout.referenceCanvasHeight)
         let anim = clip.textAnimation
-        let wordMotion = anim?.isActive == true && anim?.preset.renderMode != .entrance
+        let wordMotion = anim?.isActive == true
+            && (anim?.preset.renderMode == .perWord || anim?.preset.renderMode == .perLetter)
         let raster = rasterBounds(style: style, boxes: boxes, fontSize: fontSize,
                                   renderSize: renderSize, coversWordMotion: wordMotion)
 
         if let anim, anim.isActive {
             switch anim.preset.renderMode {
-            case .perWord:
+            case .perWord, .perLetter:
                 return renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
                                      fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
+            case .counting:
+                return renderCounting(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                      fontSize: fontSize, frame: frame, renderSize: renderSize)
+            case .strokeDraw:
+                return renderStrokeDraw(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                        fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
             case .typewriter:
                 return renderTypewriter(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
                                         fontSize: fontSize, frame: frame, renderSize: renderSize)
@@ -57,7 +64,7 @@ enum TextFrameRenderer {
         guard let base else { return nil }
         guard let anim, anim.isActive else { return base }
         return applyEntrance(base, TextAnimator.clipEntry(anim, rel: frame - clip.startFrame),
-                             box: box, renderSize: renderSize)
+                             box: box, raster: raster, renderSize: renderSize)
     }
 
     // MARK: - Geometry
@@ -204,15 +211,39 @@ enum TextFrameRenderer {
     // MARK: - Entrance (whole-clip)
 
     private static func applyEntrance(_ base: CIImage, _ st: TextAnimator.ClipState,
-                                      box: CGRect, renderSize: CGSize) -> CIImage {
+                                      box: CGRect, raster: CGRect, renderSize: CGSize) -> CIImage {
         var img = base
-        if st.scale != 1 || st.dy != 0 {
+        if st.reveal < 1 {
+            let soft = max(1, box.height * 0.6)
+            let x0 = raster.minX - soft + st.reveal * (raster.width + soft * 2)
+            let mask = (CIFilter(name: "CILinearGradient", parameters: [
+                "inputPoint0": CIVector(x: x0 - soft, y: box.midY),
+                "inputPoint1": CIVector(x: x0, y: box.midY),
+                "inputColor0": CIColor(red: 1, green: 1, blue: 1, alpha: 1),
+                "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 0),
+            ])?.outputImage ?? .clear).cropped(to: raster)
+            img = img.applyingFilter("CIBlendWithAlphaMask", parameters: [
+                kCIInputBackgroundImageKey: CIImage.clear.cropped(to: raster),
+                kCIInputMaskImageKey: mask,
+            ])
+        }
+        if st.glitch > 0 {
+            img = glitched(img, amount: st.glitch, seed: st.glitchSeed, raster: raster, renderSize: renderSize)
+        }
+        if st.flip != 0 {
+            img = flipped(img, degrees: st.flip, box: box)
+        }
+        if st.scale != 1 || st.dy != 0 || st.dx != 0 {
             let cx = box.midX, cy = box.midY
             var t = CGAffineTransform(translationX: cx, y: cy)
                 .scaledBy(x: st.scale, y: st.scale)
                 .translatedBy(x: -cx, y: -cy)
-            t = t.translatedBy(x: 0, y: -st.dy * renderSize.height)  // dy positive = down = -y in CI
+            // dy positive = down = -y in CI
+            t = t.concatenating(CGAffineTransform(translationX: st.dx * renderSize.height, y: -st.dy * renderSize.height))
             img = img.transformed(by: t)
+        }
+        if st.blur > 0 {
+            img = img.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: st.blur * renderSize.height])
         }
         if st.opacity < 1 {
             let k = CGFloat(st.opacity)  // premultiplied coverage scale → all four channels
@@ -224,6 +255,62 @@ enum TextFrameRenderer {
             ])
         }
         return img
+    }
+
+    /// Perspective rotation about the box's horizontal center line; positive tips the top away.
+    private static func flipped(_ image: CIImage, degrees: CGFloat, box: CGRect) -> CIImage {
+        let extent = image.extent
+        guard !extent.isInfinite, !extent.isEmpty else { return image }
+        let theta = degrees * .pi / 180
+        let distance = max(box.width, box.height) * 2.2
+        func project(_ x: CGFloat, _ y: CGFloat) -> CIVector {
+            let dx = x - box.midX, dy = y - box.midY
+            let z = dy * sin(theta)
+            let s = distance / max(distance * 0.2, distance + z)
+            return CIVector(x: box.midX + dx * s, y: box.midY + dy * cos(theta) * s)
+        }
+        return image.applyingFilter("CIPerspectiveTransform", parameters: [
+            "inputTopLeft": project(extent.minX, extent.maxY),
+            "inputTopRight": project(extent.maxX, extent.maxY),
+            "inputBottomRight": project(extent.maxX, extent.minY),
+            "inputBottomLeft": project(extent.minX, extent.minY),
+        ])
+    }
+
+    /// RGB split plus horizontally displaced strips, deterministic per seed.
+    private static func glitched(_ image: CIImage, amount: CGFloat, seed: Int, raster: CGRect, renderSize: CGSize) -> CIImage {
+        func random(_ i: Int) -> CGFloat {
+            let x = sin(Double(seed &* 7919 &+ i &* 104_729)) * 43_758.5453
+            return CGFloat(x - x.rounded(.down))
+        }
+        let shift = amount * renderSize.height * 0.012 * (0.6 + random(0))
+        let zero = CIVector(x: 0, y: 0, z: 0, w: 0)
+        let red = image.applyingFilter("CIColorMatrix", parameters: [
+            "inputGVector": zero, "inputBVector": zero,
+        ]).transformed(by: CGAffineTransform(translationX: shift, y: 0))
+        let cyan = image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": zero,
+        ]).transformed(by: CGAffineTransform(translationX: -shift, y: 0))
+        let split = red.applyingFilter("CIAdditionCompositing", parameters: [kCIInputBackgroundImageKey: cyan])
+            .applyingFilter("CIColorClamp", parameters: [
+                "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
+            ])
+        let strips = 7
+        var result = CIImage.clear.cropped(to: raster.insetBy(dx: -shift * 6, dy: 0))
+        var y = raster.minY
+        for i in 0..<strips {
+            let height = i == strips - 1 ? raster.maxY - y : raster.height * (0.06 + random(i + 10) * 0.22)
+            guard height > 0 else { break }
+            let band = CGRect(x: raster.minX - shift * 6, y: y, width: raster.width + shift * 12, height: height)
+            let offset = random(i + 20) > 0.55 ? (random(i + 30) * 2 - 1) * shift * 5 : 0
+            result = split.cropped(to: band)
+                .transformed(by: CGAffineTransform(translationX: offset, y: 0))
+                .composited(over: result)
+            y += height
+            if y >= raster.maxY { break }
+        }
+        return result
     }
 
     // MARK: - Per-word
@@ -248,9 +335,11 @@ enum TextFrameRenderer {
     }()
 
     private static func perWordLayout(clip: Clip, content: String, style: TextStyle, boxes: LayoutBoxes,
-                                      raster: CGRect, fontSize: CGFloat, renderSize: CGSize) -> PerWordLayout {
+                                      raster: CGRect, fontSize: CGFloat, renderSize: CGSize,
+                                      letters: Bool) -> PerWordLayout {
         var h = Hasher()
-        h.combine(clip.wordTimings); h.combine(clip.durationFrames)
+        h.combine(clip.wordTimings); h.combine(clip.durationFrames); h.combine(letters)
+        h.combine(clip.textAnimation?.perWordFrames)
         let key = signature(content, style, boxes: boxes, raster: raster, renderSize: renderSize,
                             state: h.finalize())
         if let cached = layoutCache.object(forKey: key) { return cached.value }
@@ -260,8 +349,10 @@ enum TextFrameRenderer {
             in: boxes.text
         )
 
-        let tokens = words(in: content)
-        let timings = tokenTimings(tokens, clip.wordTimings, duration: clip.durationFrames)
+        let tokens = letters ? Self.letters(in: content) : words(in: content)
+        let timings = letters
+            ? TextAnimator.letterTimings(count: tokens.count, anim: clip.textAnimation ?? TextAnimation())
+            : tokenTimings(tokens, clip.wordTimings, duration: clip.durationFrames)
         var pens = [PerWordLayout.TokenPen?](repeating: nil, count: tokens.count)
         for (line, origin) in positionedLines(in: ctFrame) {
             let lineRange = CTLineGetStringRange(line)
@@ -286,10 +377,14 @@ enum TextFrameRenderer {
     private static func renderPerWord(clip: Clip, content: String, style: TextStyle, boxes: LayoutBoxes,
                                       raster: CGRect, fontSize: CGFloat, anim: TextAnimation, frame: Int,
                                       renderSize: CGSize) -> CIImage? {
+        let letters = anim.preset.renderMode == .perLetter
         let layout = perWordLayout(clip: clip, content: content, style: style, boxes: boxes,
-                                   raster: raster, fontSize: fontSize, renderSize: renderSize)
+                                   raster: raster, fontSize: fontSize, renderSize: renderSize, letters: letters)
         let rel = frame - clip.startFrame
         let states = layout.timings.enumerated().map { index, timing in
+            if letters {
+                return TextAnimator.letterState(anim, letter: timing, index: index, rel: rel, base: style.color)
+            }
             let nextWord = layout.timings.indices.contains(index + 1)
                 ? layout.timings[index + 1]
                 : nil
@@ -318,6 +413,8 @@ enum TextFrameRenderer {
                 guard st.opacity > 0 else { continue }
                 var wordFillAttrs = fillAttrs
                 wordFillAttrs[.foregroundColor] = st.color.nsColor
+                var sweepAttrs = fillAttrs
+                sweepAttrs[.foregroundColor] = (st.fillColor ?? st.color).nsColor
                 placements.append(WordPlacement(
                     state: st,
                     penX: pen.x + raster.minX,
@@ -328,7 +425,11 @@ enum TextFrameRenderer {
                     undercoatLine: undercoatAttrs.map {
                         CTLineCreateWithAttributedString(
                             NSAttributedString(string: layout.tokens[ti].text, attributes: $0) as CFAttributedString)
-                    }
+                    },
+                    sweepLine: st.fill > 0
+                        ? CTLineCreateWithAttributedString(
+                            NSAttributedString(string: layout.tokens[ti].text, attributes: sweepAttrs) as CFAttributedString)
+                        : nil
                 ))
             }
 
@@ -343,6 +444,7 @@ enum TextFrameRenderer {
         let width: CGFloat
         let fillLine: CTLine
         let undercoatLine: CTLine?
+        let sweepLine: CTLine?
     }
 
     /// Backgrounds, then undercoats, then fills, so no word's outline paints over a neighbor's fill.
@@ -357,6 +459,7 @@ enum TextFrameRenderer {
             ctx.translateBy(x: 0, y: -p.state.dy * fontSize)
             ctx.translateBy(x: cx, y: cy)
             ctx.scaleBy(x: p.state.scale, y: p.state.scale)
+            if p.state.rotation != 0 { ctx.rotate(by: -p.state.rotation * .pi / 180) }
             ctx.translateBy(x: -cx, y: -cy)
             draw()
             ctx.restoreGState()
@@ -365,6 +468,14 @@ enum TextFrameRenderer {
         func drawFillAndOverline(_ p: WordPlacement) {
             ctx.textPosition = CGPoint(x: p.penX, y: p.penY)
             CTLineDraw(p.fillLine, ctx)
+            if let sweep = p.sweepLine {
+                ctx.saveGState()
+                ctx.clip(to: CGRect(x: p.penX - fontSize, y: p.penY - fontSize,
+                                    width: fontSize + p.width * p.state.fill, height: fontSize * 3))
+                ctx.textPosition = CGPoint(x: p.penX, y: p.penY)
+                CTLineDraw(sweep, ctx)
+                ctx.restoreGState()
+            }
             if style.isOverlined, let font {
                 drawOverline(ctx, x: p.penX, y: p.penY, width: p.width, font: font, color: p.state.color)
             }
@@ -644,6 +755,83 @@ enum TextFrameRenderer {
             result.append((r, ns.substring(with: r)))
         }
         return result
+    }
+
+    /// One token per visible composed character.
+    private static func letters(in content: String) -> [(range: NSRange, text: String)] {
+        let ns = content as NSString
+        var result: [(NSRange, String)] = []
+        var i = 0
+        while i < ns.length {
+            let r = ns.rangeOfComposedCharacterSequence(at: i)
+            let text = ns.substring(with: r)
+            if !text.allSatisfy(\.isWhitespace) { result.append((r, text)) }
+            i = r.location + r.length
+        }
+        return result
+    }
+
+    // MARK: - Count up
+
+    private static func renderCounting(clip: Clip, content: String, style: TextStyle, boxes: LayoutBoxes,
+                                       raster: CGRect, fontSize: CGFloat, frame: Int, renderSize: CGSize) -> CIImage? {
+        let visible = TextAnimator.countedText(content, rel: frame - clip.startFrame, duration: clip.durationFrames)
+        return cachedImage(content: content, style: style, boxes: boxes, raster: raster,
+                           renderSize: renderSize, state: stateHash(visible)) { ctx in
+            let textFrame = drawText(ctx, content: visible, style: style, fontSize: fontSize,
+                                     box: boxes.text, verticallySizedFor: content)
+            drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
+        }
+    }
+
+    // MARK: - Stroke draw
+
+    private static func renderStrokeDraw(clip: Clip, content: String, style: TextStyle, boxes: LayoutBoxes,
+                                         raster: CGRect, fontSize: CGFloat, anim: TextAnimation, frame: Int,
+                                         renderSize: CGSize) -> CIImage? {
+        let progress = TextAnimator.strokeProgress(rel: frame - clip.startFrame, duration: clip.durationFrames, anim: anim)
+        let state = stateHash([Int(progress.stroke * 512), Int(progress.fill * 512)])
+        return cachedImage(content: content, style: style, boxes: boxes, raster: raster,
+                           renderSize: renderSize, state: state) { ctx in
+            let textFrame = TextLayout.frame(
+                for: NSAttributedString(string: content, attributes: style.attributes(size: fontSize)),
+                in: boxes.text
+            )
+            let outline = CGMutablePath()
+            for (line, origin) in positionedLines(in: textFrame) {
+                for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+                    let attributes = CTRunGetAttributes(run) as NSDictionary
+                    guard let font = attributes[kCTFontAttributeName] else { continue }
+                    let ctFont = font as! CTFont
+                    let count = CTRunGetGlyphCount(run)
+                    var glyphs = [CGGlyph](repeating: 0, count: count)
+                    var positions = [CGPoint](repeating: .zero, count: count)
+                    CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
+                    CTRunGetPositions(run, CFRange(location: 0, length: 0), &positions)
+                    for (glyph, position) in zip(glyphs, positions) {
+                        guard let path = CTFontCreatePathForGlyph(ctFont, glyph, nil) else { continue }
+                        outline.addPath(path, transform: CGAffineTransform(
+                            translationX: origin.x + position.x, y: origin.y + position.y))
+                    }
+                }
+            }
+            if progress.fill > 0 {
+                ctx.saveGState()
+                ctx.setAlpha(CGFloat(progress.fill))
+                CTFrameDraw(textFrame, ctx)
+                ctx.restoreGState()
+            }
+            guard progress.stroke > 0 else { return }
+            // Dashes restart on every subpath, so each glyph contour traces its own leading fraction.
+            let contour = fontSize * 5
+            ctx.setLineWidth(max(1.5, fontSize * 0.028))
+            ctx.setLineJoin(.round)
+            ctx.setLineCap(.round)
+            ctx.setLineDash(phase: 0, lengths: [max(0.01, CGFloat(progress.stroke) * contour), contour * 2])
+            ctx.setStrokeColor(cgColor(style.border.enabled && style.border.width > 0 ? style.border.color : style.color))
+            ctx.addPath(outline)
+            ctx.strokePath()
+        }
     }
 
     // MARK: - Shared drawing

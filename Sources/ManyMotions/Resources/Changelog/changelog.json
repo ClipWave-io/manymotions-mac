@@ -19,7 +19,11 @@
             "1.25× playback speed, a Hand tool (H) to pan the timeline, and Zoom to Fit (Shift-Z).",
             "Custom keyboard shortcuts in Settings › Shortcuts, with presets for DaVinci Resolve, Premiere Pro, Final Cut Pro, and CapCut layouts.",
             "Audio-only export: render the timeline's mix as AAC (.m4a) or WAV, from the Export dialog or the Agent.",
-            "Record audio from your microphone straight onto the timeline at the playhead."
+            "Record audio from your microphone straight onto the timeline at the playhead.",
+            "Kinetic text: Bounce, Elastic, Blur In, Glitch, 3D Flip, Wipe Reveal, Count Up, Stroke Draw, Split Letters, Wave, Word Punch, and Karaoke animations.",
+            "Caption looks: Bold Punch, Minimal, Karaoke, and Boxed set typography and a per-word animation in one click.",
+            "Motion presets: Ken Burns, Punch Zoom, Shake, Parallax Float, Glide In, and Glide Out write editable keyframes with motion blur.",
+            "Cut transitions: Whip Pan, Zoom, Blur, and Spin key both clips around a cut. Keyframes gain Ease In, Ease Out, and Overshoot curves."
           ]
         }
       ]

@@ -117,13 +117,21 @@ struct ParsedTextTransform {
 extension ToolExecutor {
     private static let addTextsAllowedKeys: Set<String> = Set([
         "trackIndex", "startFrame", "endFrame", "content",
-        "style", "transform", "animation", "highlightColor", "fillMode",
+        "style", "transform", "animation", "highlightColor", "fillMode", "stylePreset",
     ])
 
     private static let updateTextAllowedKeys: Set<String> = Set([
         "clipIds", "captionGroupId", "content",
-        "style", "transform", "animation", "highlightColor", "fillMode",
+        "style", "transform", "animation", "highlightColor", "fillMode", "stylePreset",
     ])
+
+    func parseCaptionStylePreset(_ args: [String: Any], path: String) throws -> CaptionStylePreset? {
+        guard let raw = args.string("stylePreset") else { return nil }
+        guard let preset = CaptionStylePreset(rawValue: raw) else {
+            throw ToolError("\(path).stylePreset: must be one of \(CaptionStylePreset.allCases.map(\.rawValue).joined(separator: ", "))")
+        }
+        return preset
+    }
 
     func parseTextStylePatch(_ args: [String: Any], path: String) throws -> ParsedTextStylePatch? {
         guard args.keys.contains("style") else { return nil }
@@ -481,6 +489,8 @@ extension ToolExecutor {
             let stylePatch = try parseTextStylePatch(entry, path: path)
             let fillMode = try parseTextFillMode(entry.string("fillMode"), path: path)
             var style = TextStyle()
+            var presetAnimation: TextAnimation?
+            try parseCaptionStylePreset(entry, path: path)?.apply(to: &style, animation: &presetAnimation)
             if let stylePatch {
                 Self.applyTextStylePatch(stylePatch, to: &style)
             }
@@ -501,7 +511,8 @@ extension ToolExecutor {
                 content: content,
                 style: style,
                 transform: transform,
-                animation: try parseTextAnimation(preset: entry.string("animation"), highlightColor: entry.string("highlightColor"), path: path),
+                animation: try parseTextAnimation(preset: entry.string("animation"), highlightColor: entry.string("highlightColor"), path: path)
+                    ?? (entry.string("animation") == nil ? presetAnimation : nil),
                 fillMode: fillMode
             ))
         }
@@ -585,8 +596,9 @@ extension ToolExecutor {
         let shouldSetAnimation = args.string("animation") != nil
         let highlightOnly = shouldSetAnimation ? nil : try parseColorHex(args.string("highlightColor"), path: "update_text")
         let fillMode = try parseTextFillMode(args.string("fillMode"), path: "update_text")
+        let stylePreset = try parseCaptionStylePreset(args, path: "update_text")
 
-        guard hasContent || textStylePatch?.hasAnyField == true || transform != nil || shouldSetAnimation || highlightOnly != nil || fillMode != nil else {
+        guard hasContent || textStylePatch?.hasAnyField == true || transform != nil || shouldSetAnimation || highlightOnly != nil || fillMode != nil || stylePreset != nil else {
             throw ToolError("update_text needs at least one text property to apply")
         }
 
@@ -628,7 +640,7 @@ extension ToolExecutor {
         }
         let snapshot = timelineSnapshot(editor)
         let actionName = clipIds.count == 1 ? "Update Text (Agent)" : "Update Texts (Agent)"
-        let shouldFitToContent = hasContent || textStylePatch?.affectsLayout == true
+        let shouldFitToContent = hasContent || textStylePatch?.affectsLayout == true || stylePreset != nil
         let canvasW = Double(editor.timeline.width)
         let canvasH = Double(editor.timeline.height)
         editor.undo.perform(actionName) {
@@ -644,6 +656,13 @@ extension ToolExecutor {
                         clip.wordTimings = nil
                     }
                     clip.textContent = content
+                }
+                if let stylePreset {
+                    var style = clip.textStyle ?? TextStyle()
+                    var presetAnimation: TextAnimation? = clip.textAnimation
+                    stylePreset.apply(to: &style, animation: &presetAnimation)
+                    clip.textStyle = style
+                    if !shouldSetAnimation { clip.textAnimation = presetAnimation }
                 }
                 if let textStylePatch, textStylePatch.hasAnyField {
                     var style = clip.textStyle ?? TextStyle()

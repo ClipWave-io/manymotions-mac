@@ -979,7 +979,8 @@ enum CompositionBuilder {
         for i in kfs.indices.dropLast() {
             let a = kfs[i], b = kfs[i + 1]
             switch a.interpolationOut {
-            case .smooth: offsetSet.formUnion(smoothSubdivisions(from: a.frame, to: b.frame))
+            case .smooth, .easeIn, .easeOut, .overshoot:
+                offsetSet.formUnion(smoothSubdivisions(from: a.frame, to: b.frame))
             case .hold:   if b.frame - a.frame > 1 { offsetSet.insert(b.frame - 1) }
             case .linear: break
             }

@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Pure per-frame evaluator for text animation
 enum TextAnimator {
@@ -7,6 +8,17 @@ enum TextAnimator {
         var scale: CGFloat = 1
         /// Vertical offset as a fraction of render height (positive = down).
         var dy: CGFloat = 0
+        /// Horizontal offset as a fraction of render height (positive = right).
+        var dx: CGFloat = 0
+        /// Gaussian blur as a fraction of render height.
+        var blur: CGFloat = 0
+        /// Rotation about the box's horizontal axis, degrees.
+        var flip: CGFloat = 0
+        /// Left-to-right reveal 0…1; 1 shows everything.
+        var reveal: CGFloat = 1
+        /// Channel split and slice displacement 0…1, with a per-frame seed.
+        var glitch: CGFloat = 0
+        var glitchSeed: Int = 0
         static let identity = ClipState()
     }
 
@@ -14,22 +26,112 @@ enum TextAnimator {
         var opacity: Float = 1
         var scale: CGFloat = 1
         var dy: CGFloat = 0
+        var rotation: CGFloat = 0
         var color: TextStyle.RGBA
         var bgColor: TextStyle.RGBA?
+        /// Karaoke sweep: the leading fraction of the word drawn in `fillColor`.
+        var fill: CGFloat = 0
+        var fillColor: TextStyle.RGBA?
+    }
+
+    static func entranceFrames(_ anim: TextAnimation) -> Int {
+        max(1, Int((Double(max(1, anim.perWordFrames)) * anim.preset.entranceScale).rounded()))
     }
 
     /// Whole-clip entrance. Non-entrance presets return identity.
     static func clipEntry(_ anim: TextAnimation, rel: Int) -> ClipState {
-        let dur = max(1, anim.perWordFrames)
+        let dur = entranceFrames(anim)
         let t = progress(rel, start: 0, dur: dur)
+        let raw = linear(rel, start: 0, dur: dur)
         switch anim.preset {
         case .popIn:
             return ClipState(opacity: Float(t), scale: 0.6 + 0.4 * CGFloat(t))
         case .slideUp:
             return ClipState(opacity: Float(t), dy: 0.05 * (1 - CGFloat(t)))
+        case .bounce:
+            let drop = 1 - bounceOut(raw)
+            return ClipState(opacity: Float(min(1, raw * 4)), scale: 0.92 + 0.08 * CGFloat(Interpolation.overshoot.curve(raw)),
+                             dy: -0.09 * CGFloat(drop))
+        case .elastic:
+            return ClipState(opacity: Float(min(1, raw * 5)), scale: CGFloat(max(0.01, elasticOut(raw))))
+        case .blurIn:
+            let e = Interpolation.easeOut.curve(raw)
+            return ClipState(opacity: Float(min(1, raw * 1.6)), scale: 1 + 0.12 * CGFloat(1 - e), blur: 0.025 * CGFloat(1 - e))
+        case .flip:
+            let e = Interpolation.overshoot.curve(raw)
+            return ClipState(opacity: Float(min(1, raw * 2.5)), flip: 88 * CGFloat(1 - e))
+        case .maskWipe:
+            let e = Interpolation.smooth.curve(raw)
+            return ClipState(dx: -0.015 * CGFloat(1 - e), reveal: CGFloat(e))
+        case .glitch:
+            // Strong on entry, then short recurring bursts while the title holds.
+            let entry = 1 - raw
+            let cycle = rel % 48
+            let burst: Double = (cycle >= 36 && cycle < 40) ? 0.55 : 0
+            let amount = max(entry * entry, burst)
+            guard amount > 0.001 else { return .identity }
+            return ClipState(opacity: Float(min(1, raw * 3 + 0.4)), glitch: CGFloat(amount), glitchSeed: rel)
         default:
             return .identity
         }
+    }
+
+    /// Staggered per-letter timings: each letter starts a few frames after the previous one.
+    static func letterTimings(count: Int, anim: TextAnimation) -> [WordTiming] {
+        let hand = max(1, anim.perWordFrames)
+        let stagger = max(1, hand / 3)
+        return (0..<count).map { WordTiming(text: "", startFrame: $0 * stagger, endFrame: $0 * stagger + hand * 2) }
+    }
+
+    /// Per-letter state; `index` orders letters for the wave phase.
+    static func letterState(_ anim: TextAnimation, letter: WordTiming, index: Int, rel: Int, base: TextStyle.RGBA) -> WordState {
+        let raw = linear(rel, start: letter.startFrame, dur: max(1, letter.endFrame - letter.startFrame))
+        switch anim.preset {
+        case .splitLetters:
+            let e = Interpolation.overshoot.curve(raw)
+            return WordState(opacity: Float(min(1, raw * 3)), scale: 0.3 + 0.7 * CGFloat(e), dy: -0.9 * CGFloat(1 - e),
+                             rotation: CGFloat((index % 2 == 0 ? -1 : 1) * 14 * (1 - e)), color: base)
+        case .wave:
+            let phase = Double(rel) * 0.22 - Double(index) * 0.55
+            return WordState(opacity: Float(min(1, raw * 2)), dy: CGFloat(sin(phase) * 0.16), color: base)
+        default:
+            return WordState(color: base)
+        }
+    }
+
+    /// Content with every number counted from zero toward its value at `rel`.
+    static func countedText(_ content: String, rel: Int, duration: Int) -> String {
+        let span = max(1, Int(Double(max(1, duration)) * 0.75))
+        let p = Interpolation.easeOut.curve(Double(min(max(0, rel), span)) / Double(span))
+        guard p < 1, let regex = try? NSRegularExpression(pattern: #"\d[\d,]*(?:\.\d+)?"#) else { return content }
+        let ns = content as NSString
+        var out = ""
+        var cursor = 0
+        for match in regex.matches(in: content, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            let token = ns.substring(with: match.range)
+            let grouped = token.contains(",")
+            let decimals = token.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first?.count ?? 0
+            let value = (Double(token.replacingOccurrences(of: ",", with: "")) ?? 0) * p
+            let formatter = NumberFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.numberStyle = .decimal
+            formatter.usesGroupingSeparator = grouped
+            formatter.groupingSeparator = ","
+            formatter.minimumFractionDigits = decimals
+            formatter.maximumFractionDigits = decimals
+            out += formatter.string(from: NSNumber(value: value)) ?? token
+            cursor = match.range.location + match.range.length
+        }
+        out += ns.substring(from: cursor)
+        return out
+    }
+
+    /// Stroke-draw progress: outline traces over 60% of the window, fill fades in over the rest.
+    static func strokeProgress(rel: Int, duration: Int, anim: TextAnimation) -> (stroke: Double, fill: Double) {
+        let span = max(2, min(max(1, duration) * 7 / 10, max(1, anim.perWordFrames) * 8))
+        let raw = Double(min(max(0, rel), span)) / Double(span)
+        return (min(1, raw / 0.7), smoothstep(max(0, (raw - 0.55) / 0.45)))
     }
 
     /// Per-word state. `base` is the clip's static text color.
@@ -58,6 +160,17 @@ enum TextAnimator {
             let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
             var bg = highlight; bg.a *= Double(on)
             return WordState(color: base, bgColor: bg)
+        case .wordPunch:
+            let ramp = min(hand, 3)
+            let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
+            let pop = rel >= word.startFrame
+                ? Interpolation.overshoot.curve(linear(rel, start: word.startFrame, dur: max(2, hand))) : 0
+            return WordState(opacity: Float(min(1, max(0, pop * 1.5))), scale: CGFloat(0.75 + 0.25 * pop + 0.12 * on),
+                             color: lerp(base, highlight, CGFloat(on)))
+        case .karaoke:
+            let span = max(1, word.endFrame - word.startFrame)
+            let fill = rel >= word.endFrame ? 1 : linear(rel, start: word.startFrame, dur: span)
+            return WordState(color: base, fill: CGFloat(fill), fillColor: highlight)
         default:
             return WordState(color: base)
         }
@@ -95,6 +208,21 @@ enum TextAnimator {
     }
 
     // MARK: - Helpers
+
+    private static func bounceOut(_ t: Double) -> Double {
+        let n = 7.5625, d = 2.75
+        if t < 1 / d { return n * t * t }
+        if t < 2 / d { let u = t - 1.5 / d; return n * u * u + 0.75 }
+        if t < 2.5 / d { let u = t - 2.25 / d; return n * u * u + 0.9375 }
+        let u = t - 2.625 / d
+        return n * u * u + 0.984375
+    }
+
+    private static func elasticOut(_ t: Double) -> Double {
+        guard t > 0 else { return 0 }
+        guard t < 1 else { return 1 }
+        return pow(2, -10 * t) * sin((t * 10 - 0.75) * (2 * .pi / 3)) + 1
+    }
 
     /// Eased 0→1 ramp across `dur` frames starting at `start`.
     private static func progress(_ rel: Int, start: Int, dur: Int) -> Double {

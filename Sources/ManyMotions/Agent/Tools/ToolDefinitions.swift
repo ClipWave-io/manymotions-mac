@@ -38,6 +38,8 @@ enum ToolName: String, CaseIterable, Sendable {
     case copyClipSettings = "copy_clip_settings"
     case setKeyframes = "set_keyframes"
     case setSpeedRamp = "set_speed_ramp"
+    case applyMotion = "apply_motion"
+    case addTransitions = "add_transitions"
     case applyLayout = "apply_layout"
     case syncClips = "sync_clips"
     case undo = "undo"
@@ -626,7 +628,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .setKeyframes,
-            description: "Set animated keyframes on one property of one clip. Replaces the existing keyframe track for that property (pass an empty array to clear). Frames are CLIP-RELATIVE offsets (0 = first frame of the clip), so keyframes follow the clip when it moves. Rows are sorted by frame internally and the LAST row for any duplicate frame wins. Values must be finite numbers. Each row is `[frame, ...values, interp?]` where interp ∈ {linear, hold, smooth} (default smooth).\n\nProperties and their value layouts:\n  • volumeDb `[frame, decibels]` — −60 through +15 dB; 0 dB keeps source level and −60 dB is mute\n  • opacity `[frame, value]` — value 0.0–1.0\n  • rotation `[frame, degrees]` — clockwise degrees\n  • tilt `[frame, xDegrees, yDegrees]` — 3D perspective tilt (−89…89°): X tips the top edge away, Y turns the right edge away. Visual clips including video, images, text, and nested timelines.\n  • position `[frame, topLeftX, topLeftY]` — TOP-LEFT corner in 0–1 normalized canvas coords. NOT the center. (Default static transform centers a full-canvas clip, so top-left of the static is (0, 0); a centered half-size clip has top-left (0.25, 0.25).)\n  • scale `[frame, width, height]` — clip's normalized width and height in 0–1 canvas coords (1.0 = fills the canvas axis), NOT a scale factor. Text clips use this same track; use matching width/height ratios for uniform text scale.\n  • crop `[frame, top, right, bottom, left]` — animated side insets in 0–1 of the source media. Constant crop belongs on set_clip_properties.\n  • blur `[frame, radius]` — whole-layer Gaussian blur from 0–100 px; supported by visual clips including video, images, text, and nested timelines.\n\nMotion keyframes (position/scale/rotation/tilt) override the static `transform` value when active.",
+            description: "Set animated keyframes on one property of one clip. Replaces the existing keyframe track for that property (pass an empty array to clear). Frames are CLIP-RELATIVE offsets (0 = first frame of the clip), so keyframes follow the clip when it moves. Rows are sorted by frame internally and the LAST row for any duplicate frame wins. Values must be finite numbers. Each row is `[frame, ...values, interp?]` where interp ∈ {linear, hold, smooth, easeIn, easeOut, overshoot} (default smooth); easing applies to the segment leaving that keyframe and overshoot passes the target before settling.\n\nProperties and their value layouts:\n  • volumeDb `[frame, decibels]` — −60 through +15 dB; 0 dB keeps source level and −60 dB is mute\n  • opacity `[frame, value]` — value 0.0–1.0\n  • rotation `[frame, degrees]` — clockwise degrees\n  • tilt `[frame, xDegrees, yDegrees]` — 3D perspective tilt (−89…89°): X tips the top edge away, Y turns the right edge away. Visual clips including video, images, text, and nested timelines.\n  • position `[frame, topLeftX, topLeftY]` — TOP-LEFT corner in 0–1 normalized canvas coords. NOT the center. (Default static transform centers a full-canvas clip, so top-left of the static is (0, 0); a centered half-size clip has top-left (0.25, 0.25).)\n  • scale `[frame, width, height]` — clip's normalized width and height in 0–1 canvas coords (1.0 = fills the canvas axis), NOT a scale factor. Text clips use this same track; use matching width/height ratios for uniform text scale.\n  • crop `[frame, top, right, bottom, left]` — animated side insets in 0–1 of the source media. Constant crop belongs on set_clip_properties.\n  • blur `[frame, radius]` — whole-layer Gaussian blur from 0–100 px; supported by visual clips including video, images, text, and nested timelines.\n\nMotion keyframes (position/scale/rotation/tilt) override the static `transform` value when active.",
             inputSchema: objectSchema(
                 properties: [
                     "clipId": ["type": "string", "description": "The clip ID."],
@@ -642,6 +644,44 @@ enum ToolDefinitions {
                     ],
                 ],
                 required: ["clipId", "property", "keyframes"]
+            )
+        ),
+        AgentTool(
+            name: .applyMotion,
+            description: "Animate clips with a camera-move preset in one undoable action — for \"add a Ken Burns\", \"punch in on this line\", \"shake on the hit\", \"make the photo float\", or \"slide the title in\". Presets write ordinary keyframes on top of the clip's existing animation (keys inside the preset's window are replaced; animation outside it is kept), so the result stays editable with set_keyframes and the timeline keyframe lanes.\n\nken_burns: slow push-in with a gentle drift across the whole clip (direction sets the drift). punch_zoom: fast overshooting zoom-in at the clip start that holds, with a touch of motion blur. shake: damped impact shake from the clip start (position, rotation, scale). parallax_float: slow floating drift and slight overscan across the whole clip. glide_in: slides in from the opposite side of direction (default up) with ease-out, motion blur and a fade-in. glide_out: slides out toward direction (default down) at the end with ease-in, motion blur and a fade-out.\n\ndurationFrames sets the length of punch_zoom, shake, glide_in and glide_out (defaults 0.2 s, 0.6 s, 0.5 s); ken_burns and parallax_float always span the clip. intensity scales distances and zoom (0.25–2, default 1). Works on video, image, text, Lottie and nested-timeline clips; audio clips are skipped and reported. For transitions between two clips use add_transitions.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Visual clip IDs."],
+                    "preset": ["type": "string", "enum": ClipMotionPreset.allCases.map(\.rawValue)],
+                    "intensity": ["type": "number", "minimum": 0.25, "maximum": 2, "description": "Default 1."],
+                    "durationFrames": ["type": "integer", "minimum": 2, "description": "Preset length for punch_zoom, shake, glide_in, glide_out."],
+                    "direction": ["type": "string", "enum": MotionDirection.allCases.map(\.rawValue), "description": "Drift (ken_burns) or travel (glide_in/glide_out) direction."],
+                ],
+                required: ["clipIds", "preset"]
+            )
+        ),
+        AgentTool(
+            name: .addTransitions,
+            description: "Add motion transitions at hard cuts in one undoable action — for \"whip pan between these shots\", \"zoom transition\", \"blur into the next clip\", or \"spin transition\". Each cut names the OUTGOING clip; the incoming clip is the one that starts exactly at its end on the same track (otherwise the call is refused and nothing changes). The transition keys both clips around the cut: the outgoing clip accelerates out over the last half of durationFrames and the incoming clip decelerates in over the first half, so the cut lands at peak motion.\n\nwhip_pan: fast push toward direction (default left) with strong directional motion blur and slight overscan so no edges show. zoom: zooms through the cut with blur. blur: defocuses out and back in. spin: rotates 90° through the cut with zoom so corners stay covered (direction left/up spins counter-clockwise).\n\ndurationFrames is the total length around the cut (default 0.4 s, capped at half of each clip). intensity 0.25–2 (default 1). Transitions are ordinary keyframes on position, scale, rotation and blur — edit them with set_keyframes or undo.",
+            inputSchema: objectSchema(
+                properties: [
+                    "cuts": [
+                        "type": "array",
+                        "description": "One entry per cut.",
+                        "items": [
+                            "type": "object",
+                            "properties": [
+                                "clipId": ["type": "string", "description": "Outgoing clip; the next clip must start at its end on the same track."],
+                                "type": ["type": "string", "enum": ClipTransitionPreset.allCases.map(\.rawValue)],
+                                "durationFrames": ["type": "integer", "minimum": 2],
+                                "intensity": ["type": "number", "minimum": 0.25, "maximum": 2],
+                                "direction": ["type": "string", "enum": MotionDirection.allCases.map(\.rawValue)],
+                            ],
+                            "required": ["clipId", "type"],
+                        ],
+                    ],
+                ],
+                required: ["cuts"]
             )
         ),
         AgentTool(
@@ -882,7 +922,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .addTexts,
-            description: "Adds text clips as timeline layers. Omit trackIndex on every entry to create one new top video track; otherwise set trackIndex on every entry. Text boxes auto-fit their content; transform optionally sets their alignment-relative horizontal anchor, vertical center, Z rotation, and static X/Y perspective tilt. Left-aligned text grows rightward from x, centered text grows around x, and right-aligned text grows leftward from x. Use style widthScale and heightScale to stretch glyphs. Use the nested style object for typography, outline, shadow, background, and whole-layer Gaussian blur. fillMode 'footage' stencils layers below through the letter shapes over a matte set by style.color; it defaults to black when color is omitted. 'inverted' renders white glyphs with Difference blending and ignores color, outline, shadow, and background while active. Use add_captions for spoken audio captions. Unknown fields are rejected.",
+            description: "Adds text clips as timeline layers. Omit trackIndex on every entry to create one new top video track; otherwise set trackIndex on every entry. Text boxes auto-fit their content; transform optionally sets their alignment-relative horizontal anchor, vertical center, Z rotation, and static X/Y perspective tilt. Left-aligned text grows rightward from x, centered text grows around x, and right-aligned text grows leftward from x. Use style widthScale and heightScale to stretch glyphs. Use the nested style object for typography, outline, shadow, background, and whole-layer Gaussian blur. fillMode 'footage' stencils layers below through the letter shapes over a matte set by style.color; it defaults to black when color is omitted. 'inverted' renders white glyphs with Difference blending and ignores color, outline, shadow, and background while active. Animation presets — per line: popIn, slideUp, typewriter, bounce (drops in and bounces), elastic (springy scale), blurIn (defocus to sharp), glitch (RGB split with recurring bursts), flip (3D flip up), maskWipe (soft left-to-right reveal), countUp (numbers in the text count up from zero), strokeDraw (outlines draw on, then fill); per letter: splitLetters (letters pop up staggered), wave (letters ripple continuously); per word: wordReveal, wordSlide, highlightPop, highlightBlock, wordPunch (active word pops bigger in highlight color), karaoke (words fill with highlight color as timed). Use add_captions for spoken audio captions. Unknown fields are rejected.",
             inputSchema: objectSchema(
                 properties: [
                     "entries": [
@@ -903,6 +943,7 @@ enum ToolDefinitions {
                             ], textStyleProperties(detailed: false), [
                                 "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
                                 "highlightColor": ["type": "string", "description": "Active-word hex."],
+                                "stylePreset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look applied before style/animation overrides: hormozi = bold uppercase, black outline, active word punches in yellow; minimal = clean medium sans with soft shadow, words fade in; karaoke = words fill with color as they are spoken; boxed = active word sits on a colored box. Keeps size and position."],
                                 "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography (default). footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when color is omitted. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
                             ]),
                             "required": ["startFrame", "endFrame", "content"],
@@ -932,6 +973,7 @@ enum ToolDefinitions {
                 ], textStyleProperties(detailed: true), [
                     "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
                     "highlightColor": ["type": "string", "description": "Active-word hex."],
+                    "stylePreset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look applied before style/animation overrides: hormozi = bold uppercase, black outline, active word punches in yellow; minimal = clean medium sans with soft shadow, words fade in; karaoke = words fill with color as they are spoken; boxed = active word sits on a colored box. Keeps size and position."],
                     "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography. footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when entering without color. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
                 ]),
                 required: []
@@ -966,6 +1008,7 @@ enum ToolDefinitions {
                 ], textStyleProperties(detailed: false), [
                     "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Caption animation preset. Omit for static captions; set only when the user asks for animation."],
                     "highlightColor": ["type": "string", "description": "Active-word hex."],
+                    "stylePreset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Named caption look (typography + per-word animation); set only when the user asks for a caption style. hormozi = bold uppercase with black outline and the active word punching in yellow; minimal = clean sans, words fade in; karaoke = words fill with color as spoken; boxed = active word on a colored box. Explicit style/animation fields override it."],
                 ])
             )
         ),

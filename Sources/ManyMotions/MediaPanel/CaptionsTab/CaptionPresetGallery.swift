@@ -11,6 +11,7 @@ struct CaptionPresetGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
             section(L10n.string("Per line"), [.none] + TextAnimation.Preset.perLine)
+            section(L10n.string("Per letter"), TextAnimation.Preset.perLetter)
             section(L10n.string("Per word"), TextAnimation.Preset.perWord)
         }
     }
@@ -92,5 +93,25 @@ private struct CaptionPresetCell: View {
         let style = TextStyle(fontSize: 300)
         let transform = Transform(centerX: 0.5, centerY: 0.5, width: 0.92, height: 0.55)
         return CaptionPreviewRender.clip(content: Self.sample, style: style, transform: transform, preset: preset, highlight: highlight)
+    }
+}
+
+/// One-click caption looks; each sets typography and a per-word animation.
+struct CaptionStylePresetRow: View {
+    let apply: (CaptionStylePreset) -> Void
+
+    var body: some View {
+        InspectorRow(label: L10n.string("Style")) {
+            Menu {
+                ForEach(CaptionStylePreset.allCases, id: \.self) { preset in
+                    Button(L10n.string(key: preset.displayName)) { apply(preset) }
+                }
+            } label: {
+                Text(L10n.string("Apply Look…"))
+                    .font(.system(size: AppTheme.FontSize.sm))
+            }
+            .menuStyle(.button)
+            .controlSize(.small)
+        }
     }
 }

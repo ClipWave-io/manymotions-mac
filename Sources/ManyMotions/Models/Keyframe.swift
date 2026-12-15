@@ -1,7 +1,24 @@
 import Foundation
 
 enum Interpolation: String, Codable, CaseIterable, Sendable {
-    case linear, hold, smooth
+    case linear, hold, smooth, easeIn, easeOut, overshoot
+
+    /// Eased 0…1 progress; `overshoot` passes 1 before settling. `hold` stays at 0.
+    func curve(_ t: Double) -> Double {
+        let t = min(1, max(0, t))
+        switch self {
+        case .hold: return 0
+        case .linear: return t
+        case .smooth: return smoothstep(t)
+        case .easeIn: return t * t * t
+        case .easeOut: return 1 - (1 - t) * (1 - t) * (1 - t)
+        case .overshoot:
+            let c1 = 1.70158, c3 = c1 + 1, u = t - 1
+            return 1 + c3 * u * u * u + c1 * u * u
+        }
+    }
+
+    var isCurved: Bool { self != .linear && self != .hold }
 }
 
 struct Keyframe<Value: Codable & Sendable & Equatable>: Codable, Sendable, Equatable {
@@ -350,10 +367,7 @@ extension KeyframeTrack where Value: KeyframeInterpolatable {
         let a = keyframes[bIdx - 1]
         let b = keyframes[bIdx]
         let raw = Double(frame - a.frame) / Double(b.frame - a.frame)
-        switch a.interpolationOut {
-        case .hold:   return a.value
-        case .linear: return Value.keyframeInterpolate(a.value, b.value, t: raw)
-        case .smooth: return Value.keyframeInterpolate(a.value, b.value, t: smoothstep(raw))
-        }
+        guard a.interpolationOut != .hold else { return a.value }
+        return Value.keyframeInterpolate(a.value, b.value, t: a.interpolationOut.curve(raw))
     }
 }

@@ -4,7 +4,7 @@ import Foundation
 extension ToolExecutor {
     private static let addCaptionsAllowedKeys: Set<String> = Set([
         "style", "transform", "censorProfanity", "language", "animation", "highlightColor", "maxWords",
-        "maxCharacters", "trackIndex", "maximumGapSeconds", "subtitleMediaRef",
+        "maxCharacters", "trackIndex", "maximumGapSeconds", "subtitleMediaRef", "stylePreset",
     ])
 
     func addCaptions(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
@@ -25,7 +25,10 @@ extension ToolExecutor {
         }
 
         let stylePatch = try parseTextStylePatch(args, path: "add_captions")
+        let stylePreset = try parseCaptionStylePreset(args, path: "add_captions")
         var style = TextStyle.caption
+        var presetAnimation: TextAnimation?
+        stylePreset?.apply(to: &style, animation: &presetAnimation)
         if let stylePatch { Self.applyTextStylePatch(stylePatch, to: &style) }
 
         let transform = try parseTextTransform(args["transform"], path: "add_captions.transform")
@@ -33,7 +36,11 @@ extension ToolExecutor {
         if let x = transform?.x { center.x = CGFloat(x) }
         if let y = transform?.y { center.y = CGFloat(y) }
 
-        let animation = try parseTextAnimation(preset: args.string("animation"), highlightColor: args.string("highlightColor"), path: "add_captions") ?? TextAnimation()
+        var animation = try parseTextAnimation(preset: args.string("animation"), highlightColor: args.string("highlightColor"), path: "add_captions")
+            ?? presetAnimation ?? TextAnimation()
+        if args.string("animation") == nil, let hex = try parseColorHex(args.string("highlightColor"), path: "add_captions") {
+            animation.highlight = hex
+        }
 
         let maxWords = try captionLimit("maxWords", from: args)
         let maxCharacters = try captionLimit("maxCharacters", from: args)

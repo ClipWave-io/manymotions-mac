@@ -15,21 +15,38 @@ struct TextAnimation: Codable, Sendable, Equatable {
         case none
         // Whole-clip / per-line.
         case popIn, slideUp, typewriter
+        case bounce, elastic, blurIn, glitch, flip, maskWipe, countUp, strokeDraw
+        // Per letter.
+        case splitLetters, wave
         // Per word.
-        case wordReveal, wordSlide, highlightPop, highlightBlock
+        case wordReveal, wordSlide, highlightPop, highlightBlock, wordPunch, karaoke
 
-        enum RenderMode { case entrance, perWord, typewriter }
+        enum RenderMode { case entrance, perWord, perLetter, typewriter, counting, strokeDraw }
 
         var renderMode: RenderMode {
             switch self {
-            case .none, .popIn, .slideUp: .entrance
+            case .none, .popIn, .slideUp, .bounce, .elastic, .blurIn, .glitch, .flip, .maskWipe: .entrance
             case .typewriter: .typewriter
-            case .wordReveal, .wordSlide, .highlightPop, .highlightBlock: .perWord
+            case .countUp: .counting
+            case .strokeDraw: .strokeDraw
+            case .splitLetters, .wave: .perLetter
+            case .wordReveal, .wordSlide, .highlightPop, .highlightBlock, .wordPunch, .karaoke: .perWord
             }
         }
 
         var isPerWord: Bool { renderMode == .perWord }
         var usesHighlight: Bool { isPerWord }
+
+        /// Entrance length as a multiple of `perWordFrames`.
+        var entranceScale: Double {
+            switch self {
+            case .bounce, .flip, .maskWipe: 3
+            case .elastic: 4
+            case .blurIn: 2.5
+            case .glitch: 2
+            default: 1
+            }
+        }
 
         var displayName: String {
             switch self {
@@ -37,17 +54,32 @@ struct TextAnimation: Codable, Sendable, Equatable {
             case .popIn: L10n.key("Pop In")
             case .slideUp: L10n.key("Slide Up")
             case .typewriter: L10n.key("Typewriter")
+            case .bounce: L10n.key("Bounce")
+            case .elastic: L10n.key("Elastic")
+            case .blurIn: L10n.key("Blur In")
+            case .glitch: L10n.key("Glitch")
+            case .flip: L10n.key("3D Flip")
+            case .maskWipe: L10n.key("Wipe Reveal")
+            case .countUp: L10n.key("Count Up")
+            case .strokeDraw: L10n.key("Stroke Draw")
+            case .splitLetters: L10n.key("Split Letters")
+            case .wave: L10n.key("Wave")
             case .wordReveal: L10n.key("Word Reveal")
             case .wordSlide: L10n.key("Word Slide")
             case .highlightPop: L10n.key("Highlight")
             case .highlightBlock: L10n.key("Highlight Block")
+            case .wordPunch: L10n.key("Word Punch")
+            case .karaoke: L10n.key("Karaoke")
             }
         }
 
         static let agentValues: [String] = ["off"] + allCases.filter { $0 != .none }.map(\.rawValue)
 
-        static let perLine: [Preset] = [.popIn, .slideUp, .typewriter]
-        static let perWord: [Preset] = [.wordReveal, .wordSlide, .highlightPop, .highlightBlock]
+        static let perLine: [Preset] = [
+            .popIn, .slideUp, .typewriter, .bounce, .elastic, .blurIn, .glitch, .flip, .maskWipe, .countUp, .strokeDraw,
+        ]
+        static let perLetter: [Preset] = [.splitLetters, .wave]
+        static let perWord: [Preset] = [.wordReveal, .wordSlide, .highlightPop, .highlightBlock, .wordPunch, .karaoke]
     }
 
     var isActive: Bool { preset != .none }

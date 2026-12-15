@@ -1358,7 +1358,7 @@ extension ToolExecutor {
     private static func kfInterp(_ raw: Any?, at path: String) throws -> Interpolation {
         guard let raw else { return .smooth }
         guard let s = raw as? String, let i = Interpolation(rawValue: s) else {
-            throw ToolError("\(path): expected one of 'linear', 'hold', 'smooth' (got \(raw))")
+            throw ToolError("\(path): expected one of \(Interpolation.allCases.map { "'\($0.rawValue)'" }.joined(separator: ", ")) (got \(raw))")
         }
         return i
     }

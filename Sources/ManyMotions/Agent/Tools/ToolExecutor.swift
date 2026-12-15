@@ -343,6 +343,8 @@ final class ToolExecutor {
         case .copyClipSettings: return try copyClipSettings(editor, args)
         case .setKeyframes:     return try setKeyframes(editor, args)
         case .setSpeedRamp:     return try setSpeedRamp(editor, args)
+        case .applyMotion:      return try applyMotion(editor, args)
+        case .addTransitions:   return try addTransitions(editor, args)
         case .splitClips:       return try splitClips(editor, args)
         case .rippleDeleteRanges: return try rippleDeleteRanges(editor, args)
         case .removeWords:   return try await removeWords(editor, args)

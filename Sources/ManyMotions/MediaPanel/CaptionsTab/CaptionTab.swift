@@ -473,6 +473,14 @@ struct CaptionTab: View {
 
     private var animationSection: some View {
         EditorPanelGroup(L10n.string("Animation"), isExpanded: $animationExpanded) {
+            CaptionStylePresetRow { preset in
+                var animation: TextAnimation?
+                preset.apply(to: &style, animation: &animation)
+                if let animation {
+                    animationPreset = animation.preset
+                    animationHighlight = animation.highlight ?? TextAnimation.defaultHighlight
+                }
+            }
             CaptionPresetGallery(selection: $animationPreset, highlight: animationHighlight)
             if animationPreset.usesHighlight {
                 InspectorRow(

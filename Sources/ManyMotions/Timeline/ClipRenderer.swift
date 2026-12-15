@@ -476,12 +476,12 @@ enum ClipRenderer {
                     case .hold:
                         context.addLine(to: CGPoint(x: bX, y: aY))
                         context.addLine(to: CGPoint(x: bX, y: bY))
-                    case .smooth:
+                    case .smooth, .easeIn, .easeOut, .overshoot:
                         let steps = 12
                         for s in 1...steps {
                             let t = Double(s) / Double(steps)
                             let x = aX + (bX - aX) * CGFloat(t)
-                            let dB = a.value + (b.value - a.value) * smoothstep(t)
+                            let dB = a.value + (b.value - a.value) * a.interpolationOut.curve(t)
                             context.addLine(to: CGPoint(x: x, y: y(forDb: dB, in: body)))
                         }
                     }
@@ -702,14 +702,14 @@ enum ClipRenderer {
         switch interpolation {
         case .linear, .hold:
             return [end]
-        case .smooth:
+        case .smooth, .easeIn, .easeOut, .overshoot:
             let steps = 12
             var out: [CGPoint] = []
             out.reserveCapacity(steps)
             for s in 1...steps {
                 let t = Double(s) / Double(steps)
                 let x = start.x + (end.x - start.x) * CGFloat(t)
-                let y = start.y + (end.y - start.y) * CGFloat(smoothstep(t))
+                let y = start.y + (end.y - start.y) * CGFloat(interpolation.curve(t))
                 out.append(CGPoint(x: x, y: y))
             }
             return out
