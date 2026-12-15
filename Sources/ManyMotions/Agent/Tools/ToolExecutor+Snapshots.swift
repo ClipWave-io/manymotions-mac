@@ -14,7 +14,7 @@ extension ToolExecutor {
     func manageSnapshots(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
         let input: ManageSnapshotsInput = try decodeToolArgs(args, path: "manage_snapshots")
         let timelineId = try input.timelineId.map { try Self.resolveTimelineId($0, in: editor) } ?? editor.activeTimelineId
-        let author = TimelineHistorySnapshot.currentAuthor
+        let author = EditAuthor.current
         switch input.action {
         case "list":
             let rows = editor.snapshots(forTimeline: timelineId).reversed().map(Self.snapshotRow)
@@ -83,7 +83,7 @@ extension ToolExecutor {
     }
 
     static func authorLabel(_ author: String) -> String {
-        if author == TimelineHistorySnapshot.userAuthor { return "the user" }
+        if author == EditAuthor.user { return "the user" }
         if author.hasPrefix("agent:") { return "the in-app agent" }
         return "another MCP agent session"
     }
@@ -92,7 +92,7 @@ extension ToolExecutor {
         var row: [String: Any] = [
             "snapshotId": snapshot.id,
             "createdAt": ISO8601DateFormatter().string(from: snapshot.createdAt),
-            "author": snapshot.author.map { $0 == TimelineHistorySnapshot.currentAuthor ? "you" : authorLabel($0) } ?? "unknown",
+            "author": snapshot.author.map { $0 == EditAuthor.current ? "you" : authorLabel($0) } ?? "unknown",
             "totalFrames": snapshot.timeline.totalFrames,
             "clipCount": snapshot.timeline.tracks.reduce(0) { $0 + $1.clips.count },
         ]

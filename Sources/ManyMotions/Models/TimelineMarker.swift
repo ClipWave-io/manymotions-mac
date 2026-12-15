@@ -18,6 +18,9 @@ struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiable {
     var color: TextStyle.RGBA = defaultColor
     var comment: String = ""
     var status: Status = .open
+    /// Writer of `comment`, the thread's first entry; nil for markers made before threads existed.
+    var author: String?
+    var replies: [CommentReply] = []
 
     var endFrame: Int { startFrame + durationFrames }
     var isRange: Bool { durationFrames > 0 }
@@ -37,7 +40,7 @@ struct TimelineMarker: Codable, Sendable, Equatable, Hashable, Identifiable {
 
 extension TimelineMarker {
     private enum CodingKeys: String, CodingKey {
-        case id, name, startFrame, durationFrames, color, comment, status
+        case id, name, startFrame, durationFrames, color, comment, status, author, replies
     }
 
     init(from decoder: Decoder) throws {
@@ -49,7 +52,9 @@ extension TimelineMarker {
             durationFrames: try values.decode(Int.self, forKey: .durationFrames),
             color: try values.decode(TextStyle.RGBA.self, forKey: .color),
             comment: try values.decode(String.self, forKey: .comment),
-            status: try values.decodeIfPresent(Status.self, forKey: .status) ?? .open
+            status: try values.decodeIfPresent(Status.self, forKey: .status) ?? .open,
+            author: try values.decodeIfPresent(String.self, forKey: .author),
+            replies: try values.decodeIfPresent([CommentReply].self, forKey: .replies) ?? []
         )
     }
 }

@@ -15,14 +15,6 @@ struct TimelineHistorySnapshot: Codable, Sendable, Equatable, Identifiable {
 
     var isNamed: Bool { name != nil }
 
-    static let userAuthor = "user"
-
-    /// Author of edits made in the current task context.
-    static var currentAuthor: String {
-        guard let origin = Analytics.origin, origin.source == "agent" || origin.source == "mcp" else { return userAuthor }
-        return "\(origin.source):\(origin.sessionID)"
-    }
-
     static let maximumNameLength = 100
     static let automaticLimit = 40
     static let namedLimit = 100

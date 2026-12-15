@@ -18,7 +18,7 @@ extension ToolName {
             .none
         case .createTimeline, .manageExports, .getMedia, .searchMedia, .organizeMedia, .undo, .detectBeats:
             .project
-        case .exportProject, .manageSnapshots, .setActiveTimeline:
+        case .exportProject, .manageSnapshots, .manageComments, .setActiveTimeline:
             .timelineArgument
         default:
             .timeline

@@ -42,7 +42,7 @@ extension EditorViewModel {
         }
         timelineHistory.append(TimelineHistorySnapshot(
             timelineId: current.id, actionName: actionName, createdAt: Date(), timeline: current,
-            author: TimelineHistorySnapshot.currentAuthor
+            author: EditAuthor.current
         ))
         timelineHistory = TimelineHistorySnapshot.pruned(timelineHistory)
     }
@@ -53,7 +53,7 @@ extension EditorViewModel {
         let target = timelineId.flatMap { self.timeline(for: $0) } ?? timeline
         let snapshot = TimelineHistorySnapshot(
             timelineId: target.id, name: name, actionName: "Save Snapshot", createdAt: Date(), timeline: target,
-            author: TimelineHistorySnapshot.currentAuthor
+            author: EditAuthor.current
         )
         timelineHistory.append(snapshot)
         timelineHistory = TimelineHistorySnapshot.pruned(timelineHistory)

@@ -6,6 +6,7 @@ struct MarkerEditorPopover: View {
     let onPreview: (TimelineMarker) -> Void
     let onDismiss: () -> Void
     @State private var draft: TimelineMarker
+    @State private var replyText = ""
     @FocusState private var commentsFocused: Bool
     init(
         marker: TimelineMarker,
@@ -51,6 +52,38 @@ struct MarkerEditorPopover: View {
                         )
                         .gridCellColumns(3)
                 }
+                if !draft.replies.isEmpty {
+                    GridRow {
+                        fieldLabel(L10n.string("Thread"))
+                        commentThread
+                            .gridCellColumns(3)
+                    }
+                }
+                GridRow {
+                    fieldLabel(L10n.string("Reply"))
+                    HStack(spacing: AppTheme.Spacing.sm) {
+                        TextField(L10n.string("Reply to this comment"), text: $replyText)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: AppTheme.FontSize.sm))
+                            .padding(.horizontal, AppTheme.Spacing.sm)
+                            .editorValueField(fill: AppTheme.Background.raisedColor)
+                            .onSubmit(reply)
+                        Button(L10n.string("Reply"), action: reply)
+                            .buttonStyle(.capsule(.secondary, size: .small))
+                            .disabled(replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .gridCellColumns(3)
+                }
+                GridRow {
+                    fieldLabel(L10n.string("Status"))
+                    Toggle(L10n.string("Resolved"), isOn: Binding(
+                        get: { draft.status == .resolved },
+                        set: { draft.status = $0 ? .resolved : .open }
+                    ))
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: AppTheme.FontSize.sm))
+                    .gridCellColumns(3)
+                }
                 GridRow {
                     fieldLabel(L10n.string("Color"))
                     MarkerColorPicker(selection: draft.color) { draft.color = $0; onPreview(draft) }
@@ -64,6 +97,9 @@ struct MarkerEditorPopover: View {
                 }
                 .buttonStyle(.capsule(.secondary, size: .small))
                 Spacer()
+                Button(L10n.string("Send to Agent")) { sendToAgent() }
+                    .buttonStyle(.capsule(.secondary, size: .small))
+                    .disabled(draft.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button(L10n.string("Done")) { apply() }
                     .buttonStyle(.capsule(.prominent, size: .small))
                     .keyboardShortcut(.return, modifiers: .command)
@@ -73,6 +109,41 @@ struct MarkerEditorPopover: View {
         .frame(width: AppTheme.TimelineMarker.editorWidth)
         .task { commentsFocused = true }
     }
+    private var commentThread: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.xs) {
+            ForEach(draft.replies) { reply in
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.xxs) {
+                    Text(verbatim: EditAuthor.displayName(reply.author))
+                        .font(.system(size: AppTheme.FontSize.xs, weight: AppTheme.FontWeight.semibold))
+                        .foregroundStyle(AppTheme.Text.secondaryColor)
+                    Text(verbatim: reply.text)
+                        .font(.system(size: AppTheme.FontSize.sm))
+                        .foregroundStyle(AppTheme.Text.primaryColor)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func reply() {
+        do {
+            let updated = try editor.replyToTimelineComment(id: marker.id, text: replyText, author: EditAuthor.user)
+            draft.replies = updated.replies
+            replyText = ""
+        } catch {
+            editor.refuseWithToast(L10n.string("Write a reply first."))
+        }
+    }
+
+    private func sendToAgent() {
+        guard commit() else { return }
+        editor.agentService.sendComment(draft, timelineName: editor.timeline.name, fps: fps)
+        editor.selectedTimelineMarkerIds = []
+        onDismiss()
+    }
+
     private func fieldLabel(_ label: String) -> some View {
         Text(label)
             .font(.system(size: AppTheme.FontSize.xs))
@@ -100,15 +171,22 @@ struct MarkerEditorPopover: View {
         )
     }
     private func apply() {
+        guard commit() else { return }
+        editor.selectedTimelineMarkerIds = []
+        onDismiss()
+    }
+
+    private func commit() -> Bool {
+        if draft.author == nil, !draft.comment.isEmpty { draft.author = EditAuthor.user }
         do {
             _ = try editor.changeTimelineMarkers(
                 updates: [draft],
                 actionName: "Edit Marker"
             )
-            editor.selectedTimelineMarkerIds = []
-            onDismiss()
+            return true
         } catch {
             editor.refuseWithToast(L10n.string("Check the marker name, position, and duration."))
+            return false
         }
     }
 }

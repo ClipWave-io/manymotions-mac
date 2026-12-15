@@ -33,6 +33,7 @@ struct MediaManifestEntry: Codable, Sendable, Equatable, Identifiable {
     var cachedRemoteURLExpiresAt: Date?
     var generationStatus: String?
     var importInput: MediaImportInput?
+    var comments: [MediaComment]?
 }
 
 struct MediaImportInput: Codable, Sendable, Equatable {

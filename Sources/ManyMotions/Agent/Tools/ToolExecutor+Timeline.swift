@@ -98,7 +98,8 @@ extension ToolExecutor {
             "color": marker.color.hexString,
             "comment": marker.comment,
             "status": marker.status.rawValue,
-        ]
+        ].merging(marker.author.map { ["author": EditAuthor.agentLabel($0, relativeTo: EditAuthor.current)] } ?? [:]) { a, _ in a }
+            .merging(marker.replies.isEmpty ? [:] : ["replies": threadRows(marker.replies, caller: EditAuthor.current)]) { a, _ in a }
     }
 
     func timelineEntries(_ editor: EditorViewModel, detailed: Bool = false) -> [[String: Any]] {

@@ -823,3 +823,21 @@ enum AgentContentBlock: Codable, Sendable {
         }
     }
 }
+
+extension AgentService {
+    /// Hands a review comment to the in-app agent, which makes the change and answers in the thread.
+    func sendComment(_ marker: TimelineMarker, timelineName: String, fps: Int) {
+        editor?.agentPanelVisible = true
+        let place = marker.isRange
+            ? "\(formatTimecode(frame: marker.startFrame, fps: fps))–\(formatTimecode(frame: marker.endFrame, fps: fps))"
+            : formatTimecode(frame: marker.startFrame, fps: fps)
+        var thread = "\"\(marker.comment)\""
+        for reply in marker.replies {
+            thread += "\n\(EditAuthor.isAgent(reply.author) ? "Agent" : "User"): \"\(reply.text)\""
+        }
+        send(
+            text: "Review comment \(marker.id) at \(place) on timeline '\(timelineName)':\n\(thread)\n\nMake the requested change, verify it, then reply to the comment with manage_comments saying what you changed. Leave it open for me to resolve.",
+            mentions: []
+        )
+    }
+}

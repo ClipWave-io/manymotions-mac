@@ -9,7 +9,7 @@ extension ToolExecutor {
         "mediaRef", "startFrameMediaRef", "endFrameMediaRef",
         "sourceVideoMediaRef", "videoSourceMediaRef", "sourceMediaRef", "subtitleMediaRef",
         "captionGroupId", "timelineId", "trackId", "item", "from", "reference",
-        "groupId", "memberId", "markerId", "maskId", "behindSubjectClipId",
+        "groupId", "memberId", "markerId", "maskId", "behindSubjectClipId", "commentId",
     ]
     private static let arrayIdKeys: Set<String> = [
         "clipIds", "targetClipIds", "items", "ids", "deletes",
@@ -33,7 +33,10 @@ extension ToolExecutor {
             }
             for marker in timeline.markers { ids.insert(marker.id) }
         }
-        for asset in editor.mediaAssets { ids.insert(asset.id) }
+        for asset in editor.mediaAssets {
+            ids.insert(asset.id)
+            for comment in asset.comments { ids.insert(comment.id) }
+        }
         for group in editor.multicamGroups {
             ids.insert(group.id)
             for member in group.members { ids.insert(member.id) }

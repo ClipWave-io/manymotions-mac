@@ -12,6 +12,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case setActiveTimeline = "set_active_timeline"
     case manageMarkers = "manage_markers"
     case manageSnapshots = "manage_snapshots"
+    case manageComments = "manage_comments"
     case setProjectSettings = "set_project_settings"
     case exportProject = "export_project"
     case manageExports = "manage_exports"
@@ -144,6 +145,25 @@ enum ToolDefinitions {
                     "color": ["type": "string", "description": "#RGB, #RRGGBB, or #RRGGBBAA."],
                     "comment": ["type": "string"],
                     "status": ["type": "string", "enum": ["open", "review", "resolved"]],
+                ],
+                required: ["action"]
+            )
+        ),
+        AgentTool(
+            name: .manageComments,
+            description: "Creates, updates, replies to, or deletes one review comment on a timeline or on a video or audio media item. Pass exactly one of timelineId or mediaRef to create. A timeline comment is anchored to a frame or frame range (startFrame, durationFrames) and appears in get_timeline's markers with its thread; a media comment is anchored in source time (startSeconds, durationSeconds), stays with the media wherever it is used, lands on the nearest source frame, and inspect_media returns it. The user sees comments as threads on the timeline ruler's markers and can send one to you with Send to Agent. A zero duration anchors one moment; a positive duration is a half-open range. Use reply to answer a comment or report what you changed: it appends to the thread under your name and takes only commentId and text. Never rewrite or delete a comment someone else wrote; update of text and delete are refused for those. Status is open or resolved: after applying and verifying a requested edit, reply saying what changed and leave the comment open for the user to accept; set resolved only when the user approves or asks for it. Comment edits are undoable.",
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["create", "update", "reply", "delete"]],
+                    "commentId": ["type": "string", "description": "Required for update, reply, and delete. From get_timeline or inspect_media."],
+                    "timelineId": ["type": "string", "description": "Timeline id from get_media, for a timeline comment."],
+                    "mediaRef": ["type": "string", "description": "Asset id from get_media, to comment on that media instead of a timeline."],
+                    "text": ["type": "string", "description": "Required for create and reply: the comment or reply text. For update, the new comment text (your own comments only). Never empty."],
+                    "startFrame": ["type": "integer", "minimum": 0, "description": "Timeline comments: timeline frame."],
+                    "durationFrames": ["type": "integer", "minimum": 0, "description": "Timeline comments: 0 for a point, positive for a range."],
+                    "startSeconds": ["type": "number", "minimum": 0, "description": "Media comments: source time in seconds."],
+                    "durationSeconds": ["type": "number", "minimum": 0, "description": "Media comments: 0 for a point, positive for a range."],
+                    "status": ["type": "string", "enum": ["open", "resolved"]],
                 ],
                 required: ["action"]
             )

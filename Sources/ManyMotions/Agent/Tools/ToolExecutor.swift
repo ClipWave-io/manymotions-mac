@@ -423,6 +423,7 @@ final class ToolExecutor {
         case .setActiveTimeline: return try setActiveTimeline(editor, args)
         case .manageMarkers: return try manageMarkers(editor, args)
         case .manageSnapshots: return try manageSnapshots(editor, args)
+        case .manageComments: return try manageComments(editor, args)
         case .readSkill: return readSkill(args)
         default: return nil
         }

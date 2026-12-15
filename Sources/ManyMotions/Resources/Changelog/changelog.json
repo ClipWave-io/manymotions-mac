@@ -32,7 +32,8 @@
             "Agent undo by action: each edit's receipt carries an actionId, and an agent can revert exactly its own edit later as long as nothing else changed that timeline. It never reverts your edits.",
             "Speed curves gain ease-in, ease-out, and smooth segments and abrupt rate changes at a point; the Agent's edit_speed tool sets uniform speed, curves, or resets.",
             "Named snapshots record who saved them; an agent's restore is refused when you edited the timeline after the snapshot.",
-            "Remove Silence can be limited to leading, trailing, or internal pauses."
+            "Remove Silence can be limited to leading, trailing, or internal pauses.",
+            "Comment threads on markers: reply, mark resolved, and Send to Agent from the marker editor. Agents read and answer comments on timelines and on video or audio media, and never rewrite yours."
           ]
         }
       ]

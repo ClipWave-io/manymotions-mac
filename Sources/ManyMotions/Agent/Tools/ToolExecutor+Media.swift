@@ -362,6 +362,9 @@ extension ToolExecutor {
         if let w = asset.sourceWidth { meta["width"] = w }
         if let h = asset.sourceHeight { meta["height"] = h }
         if let fps = asset.sourceFPS { meta["fps"] = fps }
+        if !asset.comments.isEmpty {
+            meta["comments"] = asset.comments.map { mediaCommentRow($0, mediaRef: asset.id, caller: EditAuthor.current) }
+        }
         if let prompt = truncatedPrompt(asset.generationInput?.prompt) { meta["prompt"] = prompt }
         return meta
     }
