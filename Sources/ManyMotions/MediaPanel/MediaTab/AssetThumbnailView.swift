@@ -88,6 +88,9 @@ struct AssetThumbnailView: View {
                 Divider()
             }
             Button(L10n.string("Rename")) { beginRename() }
+            if asset.type == .video {
+                Button(L10n.string("Split into Scenes")) { editor.splitAssetIntoScenes(assetId: asset.id) }
+            }
             AIEditMenu(asset: asset)
             Divider()
         }

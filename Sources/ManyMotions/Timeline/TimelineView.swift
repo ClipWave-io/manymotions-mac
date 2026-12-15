@@ -1549,6 +1549,13 @@ final class TimelineView: NSView, NSPopoverDelegate {
             syncItem.submenu = syncMenu
             syncItems.append(syncItem)
         }
+        if clip.mediaType == .video, clip.sourceClipType != .sequence,
+           editor.mediaAssets.first(where: { $0.id == clip.mediaRef })?.type == .video {
+            let scenesItem = NSMenuItem(title: L10n.string("Split at Scene Cuts"), action: #selector(performSplitAtSceneCuts(_:)), keyEquivalent: "")
+            scenesItem.target = self
+            scenesItem.representedObject = clip.id
+            syncItems.append(scenesItem)
+        }
         if clip.sourceClipType != .sequence,
            let asset = editor.mediaAssets.first(where: { $0.id == clip.mediaRef }),
            asset.type == .audio || (asset.type == .video && asset.hasAudio) {

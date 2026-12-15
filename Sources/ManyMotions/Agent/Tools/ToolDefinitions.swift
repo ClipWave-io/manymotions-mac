@@ -57,6 +57,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case removeWords = "remove_words"
     case removeSilence = "remove_silence"
     case detectBeats = "detect_beats"
+    case detectScenes = "detect_scenes"
 
     // Text & captions
     case addTexts = "add_texts"
@@ -147,6 +148,18 @@ enum ToolDefinitions {
                     "status": ["type": "string", "enum": ["open", "review", "resolved"]],
                 ],
                 required: ["action"]
+            )
+        ),
+        AgentTool(
+            name: .detectScenes,
+            description: "Find the shot changes baked into video footage: where a new shot starts inside a source file, with its transition (cut or dissolve) and a 0–1 confidence. Clip boundaries are not shot changes; read those from get_timeline. With mediaRef: that source's cuts in source seconds — use it to understand pre-edited footage shot by shot before placing it. Without mediaRef: the cuts visible on the timeline named by timelineId, each with the timeline frame where the new shot starts, the top-level clipId showing it, and its mediaRef and sourceSeconds. Only the main picture counts — the topmost visible clip that fills the frame — so cuts inside picture-in-picture insets or covered clips are not listed. Sources that couldn't be analyzed come back in skipped with a reason.\n\nUse it to split a clip at every shot (split_clips with each frame), note shots with manage_comments, pick B-roll moments, or time titles to shot changes; verify an ambiguous one with inspect_timeline near its frame. Detection runs on-device from frame-to-frame color histograms and is cached per source file, so the first call on a long video takes a while and later calls are fast. Read-only.",
+            inputSchema: objectSchema(
+                properties: [
+                    "mediaRef": ["type": "string", "description": "Optional. Video asset id from get_media; returns that source's cuts instead of the timeline's."],
+                    "timelineId": ["type": "string", "description": "Timeline id from get_media for timeline mode. Omit for the timeline open in the editor."],
+                    "startFrame": ["type": "integer", "minimum": 0, "description": "Optional, timeline mode only. Only cuts with frame in [startFrame, endFrame)."],
+                    "endFrame": ["type": "integer", "description": "Optional, timeline mode only. Exclusive end of the window."],
+                ]
             )
         ),
         AgentTool(

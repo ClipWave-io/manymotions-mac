@@ -5,6 +5,11 @@ extension TimelineView {
         editor.markBeats.toggle()
     }
 
+    @objc func performSplitAtSceneCuts(_ sender: Any?) {
+        guard let clipId = (sender as? NSMenuItem)?.representedObject as? String else { return }
+        editor.splitClipAtSceneCuts(clipId: clipId)
+    }
+
     @objc func performDetectBeats(_ sender: Any?) {
         guard let mediaRef = (sender as? NSMenuItem)?.representedObject as? String,
               let asset = editor.mediaAssets.first(where: { $0.id == mediaRef }) else { return }
