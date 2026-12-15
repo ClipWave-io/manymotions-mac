@@ -101,6 +101,7 @@ final class ExportQueue {
         resolution: ExportResolution,
         fcpxmlVersion: FCPXMLVersion = .default,
         fcpxmlTarget: FCPXMLTarget = .default,
+        wavBitDepth: Int = 24,
         missingMediaRefs: Set<String>,
         outputURL: URL,
         source: ExportJobSource,
@@ -123,6 +124,7 @@ final class ExportQueue {
                 resolution: resolution,
                 fcpxmlVersion: fcpxmlVersion,
                 fcpxmlTarget: fcpxmlTarget,
+                wavBitDepth: wavBitDepth,
                 missingMediaRefs: missingMediaRefs,
                 outputURL: outputURL,
                 analyticsContext: ExportAnalyticsContext(

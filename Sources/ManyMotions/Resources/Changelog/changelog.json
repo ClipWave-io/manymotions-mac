@@ -37,7 +37,9 @@
             "Scene detection: Split at Scene Cuts on a video clip, and Split into Scenes in the media library places each shot as its own clip. Runs on-device and is cached per file; agents read shot changes with detect_scenes.",
             "Caption looks: a gallery of 21 new caption styles in the Captions panel and the text Inspector (pills, karaoke, highlight blocks, bold condensed, serif, single-word), each setting font, animation, words per caption, lines, and placement.",
             "Text animation is now effect × delivery × highlight: choose how text arrives (fade, rise, pop, punch in, blur, from left or right, typewriter), whether the clip, each line, or each word arrives, and how the spoken word stands out (color, block, karaoke). Single words can get their own color, size, box, opacity, or effect, and an Animate switch pauses animation without losing it.",
-            "Captions can be balanced across several lines and limited to a range of the timeline."
+            "Captions can be balanced across several lines and limited to a range of the timeline.",
+            "Color Space in Project Settings: Rec. 709 or HDR Rec. 2100 HLG/PQ. HDR timelines export as 10-bit H.265 or ProRes 422 HQ tagged BT.2020.",
+            "WAV export in 16-bit, 24-bit, or 32-bit float."
           ]
         }
       ]

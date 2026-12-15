@@ -24,7 +24,8 @@ enum AudioMixdownExporter {
         }
     }
 
-    static func writerSettings(for format: ExportFormat) -> [String: Any] {
+    /// 16 and 24 write integer PCM; 32 writes 32-bit float.
+    static func writerSettings(for format: ExportFormat, wavBitDepth: Int = wavBitDepth) -> [String: Any] {
         switch format {
         case .wav:
             [
@@ -32,7 +33,7 @@ enum AudioMixdownExporter {
                 AVSampleRateKey: sampleRate,
                 AVNumberOfChannelsKey: channelCount,
                 AVLinearPCMBitDepthKey: wavBitDepth,
-                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsFloatKey: wavBitDepth == 32,
                 AVLinearPCMIsBigEndianKey: false,
                 AVLinearPCMIsNonInterleaved: false,
             ]
@@ -52,6 +53,7 @@ enum AudioMixdownExporter {
         _ inputs: Inputs,
         duration: CMTime,
         format: ExportFormat,
+        wavBitDepth: Int = wavBitDepth,
         to outputURL: URL,
         onProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws {
@@ -77,7 +79,7 @@ enum AudioMixdownExporter {
         reader.add(output)
 
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: fileType)
-        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: writerSettings(for: format))
+        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: writerSettings(for: format, wavBitDepth: wavBitDepth))
         input.expectsMediaDataInRealTime = false
         guard writer.canAdd(input) else { throw MixdownError.setupFailed("cannot write \(format.fileExtension)") }
         writer.add(input)

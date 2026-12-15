@@ -205,3 +205,15 @@ extension Timeline {
         }
     }
 }
+
+extension EditorViewModel {
+    /// Sets the timeline's delivery color space as one undoable edit; false when it already matches.
+    @discardableResult
+    func setOutputColorSpace(_ space: OutputColorSpace) -> Bool {
+        guard timeline.outputColorSpace != space else { return false }
+        withTimelineSwap(actionName: "Change Color Space") {
+            timeline.outputColorSpace = space
+        }
+        return true
+    }
+}

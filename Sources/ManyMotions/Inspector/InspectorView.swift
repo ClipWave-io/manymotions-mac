@@ -164,6 +164,11 @@ struct InspectorView: View {
                     menuMetadataRow(label: L10n.string("Resolution"), value: "\(editor.timeline.width) × \(editor.timeline.height)") { qualityMenuItems }
                     menuMetadataRow(label: L10n.string("Frame Rate"), value: "\(editor.timeline.fps) fps") { fpsMenuItems }
                     menuMetadataRow(label: L10n.string("Aspect Ratio"), value: CanvasAspectRatio.displayLabel(width: editor.timeline.width, height: editor.timeline.height)) { aspectMenuItems }
+                    menuMetadataRow(label: L10n.string("Color Space"), value: L10n.string(key: editor.timeline.outputColorSpace.displayName)) {
+                        ForEach(OutputColorSpace.allCases, id: \.self) { space in
+                            Button(L10n.string(key: space.displayName)) { editor.setOutputColorSpace(space) }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

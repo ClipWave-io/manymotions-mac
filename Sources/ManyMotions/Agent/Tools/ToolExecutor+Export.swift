@@ -76,8 +76,8 @@ extension ToolExecutor {
         let overwrite = input.overwrite ?? true
 
         if mode != .video {
-            if input.codec != nil {
-                throw ToolError("export_project: codec only applies to video mode")
+            if input.codec != nil, mode != .audio {
+                throw ToolError("export_project: codec applies to video and audio modes")
             }
             if input.resolution != nil {
                 throw ToolError("export_project: resolution only applies to video mode")
@@ -87,10 +87,20 @@ extension ToolExecutor {
         if mode != .audio, input.audioFormat != nil {
             throw ToolError("export_project: audioFormat only applies to audio mode")
         }
-        let format: ExportFormat? = switch mode {
+        if mode == .audio, input.codec != nil, input.audioFormat != nil {
+            throw ToolError("export_project: pass codec or audioFormat, not both")
+        }
+        var format: ExportFormat? = switch mode {
         case .video: try ExportFormat.videoCodec(named: input.codec)
-        case .audio: try ExportFormat.audioFormat(named: input.audioFormat)
+        case .audio: try ExportFormat.audioFormat(named: input.audioFormat ?? input.codec)
         default: nil
+        }
+        if let bitDepth = input.bitDepth {
+            guard format == .wav else { throw ToolError("export_project: bitDepth applies to audio mode with codec WAV") }
+            guard [16, 24, 32].contains(bitDepth) else { throw ToolError("export_project: bitDepth must be 16, 24, or 32") }
+        }
+        if input.target != nil, mode != .xml, mode != .fcpxml {
+            throw ToolError("export_project: target applies to xml and fcpxml modes")
         }
         let resolution = try mode == .video ? ExportResolution.exportPreset(named: input.resolution) : .matchTimeline
 
@@ -105,6 +115,19 @@ extension ToolExecutor {
             timeline = t
         } else {
             timeline = editor.timeline
+        }
+        if mode == .video, timeline.outputColorSpace.isHDR {
+            switch format {
+            case .h264?:
+                if input.codec != nil {
+                    throw ToolError("export_project: this timeline is HDR (\(timeline.outputColorSpace.rawValue)); export it as H.265 or ProRes, or set outputColorSpace rec709 first")
+                }
+                format = .h265
+            case .proresAlpha?, .hevcAlpha?:
+                throw ToolError("export_project: transparent codecs are SDR; set outputColorSpace rec709 first")
+            default:
+                break
+            }
         }
 
         let outputURL = try exportDestination(
@@ -139,18 +162,21 @@ extension ToolExecutor {
             }
             return try enqueueExport(
                 editor, timeline: timeline, mode: mode, format: format,
-                resolution: .matchTimeline, target: .default, outputURL: outputURL
+                resolution: .matchTimeline, target: .default, wavBitDepth: input.bitDepth ?? 24, outputURL: outputURL
             )
         case .xml:
+            if let target = input.target, target != "premiere" {
+                throw ToolError("export_project: xml (FCP 7 XML) is written for Premiere Pro; for DaVinci Resolve use mode fcpxml with target resolve, which Resolve reads natively")
+            }
             return try enqueueExport(
                 editor, timeline: timeline, mode: mode, format: .xml,
                 resolution: .matchTimeline, target: .default, outputURL: outputURL
             )
         case .fcpxml:
             let target: FCPXMLTarget
-            if let raw = input.fcpxmlTarget {
+            if let raw = input.target {
                 guard let parsed = FCPXMLTarget(rawValue: raw) else {
-                    throw ToolError("export_project: fcpxmlTarget must be 'resolve' or 'fcp'")
+                    throw ToolError("export_project: fcpxml target must be 'resolve' or 'fcp'")
                 }
                 target = parsed
             } else {
@@ -172,6 +198,7 @@ extension ToolExecutor {
         format: ExportFormat,
         resolution: ExportResolution,
         target: FCPXMLTarget,
+        wavBitDepth: Int = 24,
         outputURL: URL
     ) throws -> ToolResult {
         let warnings = format == .xml || format == .fcpxml
@@ -184,6 +211,7 @@ extension ToolExecutor {
             format: format,
             resolution: resolution,
             fcpxmlTarget: target,
+            wavBitDepth: wavBitDepth,
             missingMediaRefs: editor.missingMediaRefs,
             outputURL: outputURL,
             source: .agent,
@@ -205,6 +233,10 @@ extension ToolExecutor {
             "fps": timeline.fps,
             "note": "The export is available in the Export dialog.",
         ]
+        if format == .wav { payload["bitDepth"] = wavBitDepth }
+        if !format.isAudioOnly, format != .xml, format != .fcpxml {
+            payload["outputColorSpace"] = timeline.outputColorSpace.rawValue
+        }
         if !warnings.isEmpty { payload["warnings"] = warnings }
         return try jsonResult(payload)
     }
@@ -353,7 +385,7 @@ private extension ManyMotionsProjectExporter.Report {
 }
 
 private struct ExportProjectArgs: DecodableToolArgs {
-    static let allowedKeys: Set<String> = ["mode", "codec", "resolution", "audioFormat", "outputPath", "overwrite", "fcpxmlTarget", "timelineId"]
+    static let allowedKeys: Set<String> = ["mode", "codec", "resolution", "audioFormat", "bitDepth", "outputPath", "overwrite", "target", "timelineId"]
 
     var mode: String?
     var audioFormat: String?
@@ -361,7 +393,8 @@ private struct ExportProjectArgs: DecodableToolArgs {
     var resolution: String?
     var outputPath: String?
     var overwrite: Bool?
-    var fcpxmlTarget: String?
+    var target: String?
+    var bitDepth: Int?
     var timelineId: String?
 }
 
@@ -377,8 +410,10 @@ private enum ExportProjectMode: String {
             self = .video
             return
         }
-        guard let mode = Self(rawValue: raw.normalizedExportOption) else {
-            throw ToolError("export_project: mode must be video, audio, xml, fcpxml, or manymotions")
+        let normalized = raw.normalizedExportOption
+        // Palmier's skills name the project-package mode after their app.
+        guard let mode = Self(rawValue: normalized == "palmier" ? "manymotions" : normalized) else {
+            throw ToolError("export_project: mode must be video, audio, xml, fcpxml, or manymotions (palmier)")
         }
         self = mode
     }

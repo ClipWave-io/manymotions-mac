@@ -6,7 +6,8 @@ fileprivate struct SetProjectSettingsInput: DecodableToolArgs {
     let height: Int?
     let aspectRatio: String?
     let quality: String?
-    static let allowedKeys: Set<String> = ["fps", "width", "height", "aspectRatio", "quality"]
+    let outputColorSpace: String?
+    static let allowedKeys: Set<String> = ["fps", "width", "height", "aspectRatio", "quality", "outputColorSpace"]
 }
 
 extension ToolExecutor {
@@ -15,6 +16,10 @@ extension ToolExecutor {
         fileprivate let input: SetProjectSettingsInput
         let aspectRatio: CanvasAspectRatio?
         let quality: QualityPreset?
+        let outputColorSpace: OutputColorSpace?
+        var changesFormat: Bool {
+            input.fps != nil || input.width != nil || aspectRatio != nil || quality != nil
+        }
 
         func resolve(for timeline: Timeline) throws -> (fps: Int, width: Int, height: Int) {
             var size = (input.width ?? timeline.width, input.height ?? timeline.height)
@@ -41,8 +46,14 @@ extension ToolExecutor {
         let input: SetProjectSettingsInput = try decodeToolArgs(args, path: "set_project_settings")
 
         guard input.fps != nil || input.width != nil || input.height != nil
-                || input.aspectRatio != nil || input.quality != nil else {
-            throw ToolError("Provide at least one of: fps, width, height, aspectRatio, quality")
+                || input.aspectRatio != nil || input.quality != nil || input.outputColorSpace != nil else {
+            throw ToolError("Provide at least one of: fps, width, height, aspectRatio, quality, outputColorSpace")
+        }
+        let outputColorSpace: OutputColorSpace? = try input.outputColorSpace.map {
+            guard let space = OutputColorSpace(rawValue: $0) else {
+                throw ToolError("outputColorSpace must be rec709, rec2100_hlg, or rec2100_pq.")
+            }
+            return space
         }
         guard (input.width == nil) == (input.height == nil) else {
             throw ToolError("Provide both width and height")
@@ -67,13 +78,21 @@ extension ToolExecutor {
                 throw ToolError("Unknown quality '\($0)'. Use one of: 720p, 1080p, 2K, 4K")
             }
         }
-        return ValidatedProjectSettings(input: input, aspectRatio: aspectRatio, quality: quality)
+        return ValidatedProjectSettings(input: input, aspectRatio: aspectRatio, quality: quality, outputColorSpace: outputColorSpace)
     }
 
     func setProjectSettings(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
-        let settings = try validateProjectSettings(args).resolve(for: editor.timeline)
+        let validated = try validateProjectSettings(args)
+        let settings = try validated.resolve(for: editor.timeline)
         return editor.undo.perform("Set Project Settings (Agent)") {
-            setProjectSettings(editor, settings)
+            var colorChanged = false
+            if let space = validated.outputColorSpace { colorChanged = editor.setOutputColorSpace(space) }
+            var result = setProjectSettings(editor, settings)
+            result = result.addingField("outputColorSpace", editor.timeline.outputColorSpace.rawValue)
+            if colorChanged, editor.timeline.outputColorSpace.isHDR {
+                result = result.addingField("colorNote", "HDR timeline: export renders 10-bit H.265 or ProRes 422 HQ tagged Rec. 2100; SDR clips and titles keep SDR brightness.")
+            }
+            return result
         }
     }
 

@@ -23,6 +23,8 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
     var folderId: String?
     var tracks: [Track] = []
     var markers: [TimelineMarker] = []
+    /// Delivery color space; preview and export follow it.
+    var outputColorSpace: OutputColorSpace = .rec709
 
     var totalFrames: Int {
         var maxFrame = 0
@@ -67,7 +69,24 @@ struct Timeline: Codable, Sendable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, fps, width, height, settingsConfigured, folderId, tracks, markers
+        case id, name, fps, width, height, settingsConfigured, folderId, tracks, markers, outputColorSpace
+    }
+}
+
+/// SDR Rec. 709, or 1000-nit HDR in Rec. 2100 with the HLG or PQ transfer.
+enum OutputColorSpace: String, Codable, CaseIterable, Sendable {
+    case rec709
+    case rec2100HLG = "rec2100_hlg"
+    case rec2100PQ = "rec2100_pq"
+
+    var isHDR: Bool { self != .rec709 }
+
+    var displayName: String {
+        switch self {
+        case .rec709: L10n.key("Rec. 709 (SDR)")
+        case .rec2100HLG: L10n.key("Rec. 2100 HLG (HDR)")
+        case .rec2100PQ: L10n.key("Rec. 2100 PQ (HDR)")
+        }
     }
 }
 
@@ -83,7 +102,8 @@ extension Timeline {
             settingsConfigured: (try? c.decode(Bool.self, forKey: .settingsConfigured)) ?? false,
             folderId: try? c.decode(String.self, forKey: .folderId),
             tracks: try c.decode([Track].self, forKey: .tracks),
-            markers: (try? c.decode([TimelineMarker].self, forKey: .markers)) ?? []
+            markers: (try? c.decode([TimelineMarker].self, forKey: .markers)) ?? [],
+            outputColorSpace: (try? c.decode(OutputColorSpace.self, forKey: .outputColorSpace)) ?? .rec709
         )
     }
 }

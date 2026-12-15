@@ -9,6 +9,7 @@ enum HDRVideoExporter {
         ?? CGColorSpaceCreateDeviceRGB()
 
     enum Transfer { case hlg, pq }
+    enum Codec { case hevc, proRes422HQ }
 
     struct HDRExportError: LocalizedError {
         let reason: String
@@ -29,16 +30,19 @@ enum HDRVideoExporter {
         ]
     }
 
-    static func videoWriterSettings(size: CGSize, transfer: Transfer) -> [String: Any] {
-        [
-            AVVideoCodecKey: AVVideoCodecType.hevc,
+    static func videoWriterSettings(size: CGSize, transfer: Transfer, codec: Codec = .hevc) -> [String: Any] {
+        var settings: [String: Any] = [
+            AVVideoCodecKey: codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.proRes422HQ,
             AVVideoWidthKey: Int(size.width),
             AVVideoHeightKey: Int(size.height),
             AVVideoColorPropertiesKey: colorProperties(transfer),
-            AVVideoCompressionPropertiesKey: [
-                kVTCompressionPropertyKey_ProfileLevel as String: kVTProfileLevel_HEVC_Main10_AutoLevel,
-            ],
         ]
+        if codec == .hevc {
+            settings[AVVideoCompressionPropertiesKey] = [
+                kVTCompressionPropertyKey_ProfileLevel as String: kVTProfileLevel_HEVC_Main10_AutoLevel,
+            ]
+        }
+        return settings
     }
 
     static var readerVideoSettings: [String: Any] {
@@ -57,6 +61,7 @@ enum HDRVideoExporter {
         _ inputs: Inputs,
         renderSize: CGSize,
         transfer: Transfer = .hlg,
+        codec: Codec = .hevc,
         to outputURL: URL,
         onProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws {
@@ -85,7 +90,7 @@ enum HDRVideoExporter {
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mov)
 
         let videoInput = AVAssetWriterInput(
-            mediaType: .video, outputSettings: videoWriterSettings(size: renderSize, transfer: transfer)
+            mediaType: .video, outputSettings: videoWriterSettings(size: renderSize, transfer: transfer, codec: codec)
         )
         videoInput.expectsMediaDataInRealTime = false
         guard writer.canAdd(videoInput) else { throw HDRExportError(reason: "cannot add video input") }

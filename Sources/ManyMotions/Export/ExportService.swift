@@ -145,6 +145,7 @@ final class ExportService {
         resolution: ExportResolution,
         fcpxmlVersion: FCPXMLVersion = .default,
         fcpxmlTarget: FCPXMLTarget = .default,
+        wavBitDepth: Int = 24,
         missingMediaRefs: Set<String> = [],
         outputURL: URL,
         analyticsContext: ExportAnalyticsContext = .init()
@@ -205,6 +206,7 @@ final class ExportService {
                 resolver: resolver,
                 resolveTimeline: resolveTimeline,
                 format: format,
+                wavBitDepth: wavBitDepth,
                 missingMediaRefs: missingMediaRefs,
                 outputURL: outputURL,
                 analytics: analytics
@@ -217,16 +219,23 @@ final class ExportService {
             resolution: resolution,
             context: analyticsContext
         )
-        if format.isHDR {
+        let space = timeline.outputColorSpace
+        if format.isHDR || (space.isHDR && (format == .h265 || format == .prores)) {
             videoAnalytics.begin()
             await exportHDR(
                 timeline: timeline,
                 resolver: resolver,
                 resolution: resolution,
+                transfer: space == .rec2100PQ ? .pq : .hlg,
+                codec: format == .prores ? .proRes422HQ : .hevc,
                 missingMediaRefs: missingMediaRefs,
                 outputURL: outputURL,
                 analytics: videoAnalytics
             )
+            return
+        }
+        if space.isHDR {
+            error = "HDR timelines export as H.265 or ProRes."
             return
         }
 
@@ -446,6 +455,7 @@ final class ExportService {
         resolver: MediaResolver,
         resolveTimeline: @escaping @Sendable (String) -> Timeline?,
         format: ExportFormat,
+        wavBitDepth: Int,
         missingMediaRefs: Set<String>,
         outputURL: URL,
         analytics: ExportAnalyticsRun
@@ -483,7 +493,7 @@ final class ExportService {
                 try await withStagedOutput(to: outputURL) { stagingURL in
                     setPhase(.exporting)
                     try await AudioMixdownExporter.export(
-                        inputs, duration: duration, format: format, to: stagingURL,
+                        inputs, duration: duration, format: format, wavBitDepth: wavBitDepth, to: stagingURL,
                         onProgress: { [weak self] p in Task { @MainActor in self?.setProgress(p) } }
                     )
                 }
@@ -519,6 +529,8 @@ final class ExportService {
         timeline: Timeline,
         resolver: MediaResolver,
         resolution: ExportResolution,
+        transfer: HDRVideoExporter.Transfer,
+        codec: HDRVideoExporter.Codec,
         missingMediaRefs: Set<String>,
         outputURL: URL,
         analytics: ExportAnalyticsRun
@@ -544,7 +556,7 @@ final class ExportService {
                 )
                 setPhase(.exporting)
                 try await HDRVideoExporter.export(
-                    inputs, renderSize: renderSize, transfer: .hlg, to: stagingURL,
+                    inputs, renderSize: renderSize, transfer: transfer, codec: codec, to: stagingURL,
                     onProgress: { [weak self] p in Task { @MainActor in self?.setProgress(p) } }
                 )
             }
