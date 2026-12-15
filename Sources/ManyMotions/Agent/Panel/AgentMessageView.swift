@@ -264,6 +264,8 @@ private struct ToolRunRow: View {
                     Text(s).frame(maxWidth: .infinity, alignment: .leading)
                 case .image(let base64, _):
                     ToolResultImageView(base64: base64)
+                case .media(_, let mediaType):
+                    Text(verbatim: mediaType).foregroundStyle(AppTheme.Text.mutedColor)
                 }
             }
         }

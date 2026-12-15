@@ -39,7 +39,8 @@
             "Text animation is now effect × delivery × highlight: choose how text arrives (fade, rise, pop, punch in, blur, from left or right, typewriter), whether the clip, each line, or each word arrives, and how the spoken word stands out (color, block, karaoke). Single words can get their own color, size, box, opacity, or effect, and an Animate switch pauses animation without losing it.",
             "Captions can be balanced across several lines and limited to a range of the timeline.",
             "Color Space in Project Settings: Rec. 709 or HDR Rec. 2100 HLG/PQ. HDR timelines export as 10-bit H.265 or ProRes 422 HQ tagged BT.2020.",
-            "WAV export in 16-bit, 24-bit, or 32-bit float."
+            "WAV export in 16-bit, 24-bit, or 32-bit float.",
+            "The Agent can zoom into part of a frame, tell speech, music, silence, and other sounds apart over time, tint one mask in a timeline inspection, and hand native audio or video excerpts to models that take them."
           ]
         }
       ]

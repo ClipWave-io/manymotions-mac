@@ -177,6 +177,8 @@ enum AnthropicRequestBody {
             ["type": "text", "text": text]
         case .image(let base64, let mediaType):
             imageJSON(base64: base64, mediaType: mediaType)
+        case .media(_, let mediaType):
+            ["type": "text", "text": ToolResult.Block.mediaPlaceholder(mediaType)]
         }
     }
 

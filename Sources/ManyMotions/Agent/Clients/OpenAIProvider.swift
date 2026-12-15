@@ -118,6 +118,8 @@ enum OpenAIRequestBody {
             ["type": "input_text", "text": text]
         case .image(let base64, let mediaType):
             inputImageJSON(base64: base64, mediaType: mediaType)
+        case .media(_, let mediaType):
+            ["type": "input_text", "text": ToolResult.Block.mediaPlaceholder(mediaType)]
         }
     }
 

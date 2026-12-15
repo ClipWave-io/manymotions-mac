@@ -5,6 +5,13 @@ struct ToolResult: Sendable {
     enum Block: Sendable {
         case text(String)
         case image(base64: String, mediaType: String)
+        /// A compressed audio or video excerpt for clients whose model takes native media.
+        case media(base64: String, mediaType: String)
+
+        /// Stand-in for chat models that only take text and images.
+        static func mediaPlaceholder(_ mediaType: String) -> String {
+            "[\(mediaType) excerpt attached for models with native audio/video input; this model reads the text and frames instead]"
+        }
     }
 
     let content: [Block]
@@ -27,6 +34,10 @@ extension ToolResult {
                 return .text(text: s, annotations: nil, _meta: nil)
             case .image(let base64, let mime):
                 return .image(data: base64, mimeType: mime, annotations: nil, _meta: nil)
+            case .media(let base64, let mime) where mime.hasPrefix("audio/"):
+                return .audio(data: base64, mimeType: mime, annotations: nil, _meta: nil)
+            case .media(let base64, let mime):
+                return .resource(resource: .binary(Data(base64Encoded: base64) ?? Data(), uri: "manymotions://excerpt", mimeType: mime))
             }
         }
         return .init(content: mapped, isError: isError ? true : nil)
@@ -34,7 +45,7 @@ extension ToolResult {
 }
 
 extension ToolResult.Block: Codable {
-    private enum Kind: String, Codable { case text, image }
+    private enum Kind: String, Codable { case text, image, media }
     private enum CodingKeys: String, CodingKey { case kind, text, base64, mediaType }
 
     public init(from decoder: Decoder) throws {
@@ -44,6 +55,11 @@ extension ToolResult.Block: Codable {
             self = .text(try c.decode(String.self, forKey: .text))
         case .image:
             self = .image(
+                base64: try c.decode(String.self, forKey: .base64),
+                mediaType: try c.decode(String.self, forKey: .mediaType)
+            )
+        case .media:
+            self = .media(
                 base64: try c.decode(String.self, forKey: .base64),
                 mediaType: try c.decode(String.self, forKey: .mediaType)
             )
@@ -58,6 +74,10 @@ extension ToolResult.Block: Codable {
             try c.encode(s, forKey: .text)
         case .image(let base64, let mediaType):
             try c.encode(Kind.image, forKey: .kind)
+            try c.encode(base64, forKey: .base64)
+            try c.encode(mediaType, forKey: .mediaType)
+        case .media(let base64, let mediaType):
+            try c.encode(Kind.media, forKey: .kind)
             try c.encode(base64, forKey: .base64)
             try c.encode(mediaType, forKey: .mediaType)
         }

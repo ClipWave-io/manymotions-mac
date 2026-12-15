@@ -9,6 +9,7 @@ extension ToolExecutor {
 
     private static let inspectMediaAllowedKeys: Set<String> = [
         "mediaRef", "clipId", "maxFrames", "startSeconds", "endSeconds", "wordTimestamps", "overview", "language",
+        "asset", "skill", "audio", "media", "region",
     ]
     private static let defaultReadVideoFrames = 6
     private static let readVideoMaxFrames = 12
@@ -73,8 +74,13 @@ extension ToolExecutor {
 
     func inspectMedia(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
         try validateUnknownKeys(args, allowed: Self.inspectMediaAllowedKeys, path: "inspect_media")
-        let mediaRef = try args.requireString("mediaRef")
-        let asset = try asset(mediaRef, editor: editor)
+        let options = try InspectMediaOptions.parse(args)
+        let asset = try inspectSource(args, editor: editor)
+        let mediaRef = asset.id
+        if args["mediaRef"] == nil {
+            guard args["clipId"] == nil else { throw ToolError("inspect_media: clipId works with mediaRef only.") }
+            await Self.hydrateTransientAsset(asset)
+        }
         let url = asset.url
         guard FileManager.default.fileExists(atPath: url.path) else {
             switch asset.generationStatus {
@@ -108,9 +114,9 @@ extension ToolExecutor {
         let preferredLocale = try await Self.parseLocale(args, path: "inspect_media")
 
         switch asset.type {
-        case .image: return try await readImage(asset: asset, args: args)
-        case .video: return try await readVideo(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale)
-        case .audio: return try await readAudio(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale)
+        case .image: return try await readImage(asset: asset, args: args, region: options.region)
+        case .video: return try await readVideo(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale, options: options)
+        case .audio: return try await readAudio(editor: editor, asset: asset, args: args, mapping: mapping, preferredLocale: preferredLocale, options: options)
         case .lottie: return try await readLottie(asset: asset, args: args)
         case .subtitle: return try await readSubtitle(asset: asset)
         case .text: throw ToolError("Text clips are not stored as media assets.")
@@ -153,9 +159,13 @@ extension ToolExecutor {
         return s...e
     }
 
-    private func readImage(asset: MediaAsset, args: [String: Any]) async throws -> ToolResult {
+    private func readImage(asset: MediaAsset, args: [String: Any], region: InspectRegion?) async throws -> ToolResult {
         let url = asset.url
         let encoded = await Task.detached(priority: .userInitiated) { () -> (base64: String, mime: String, encodedByteSize: Int)? in
+            if let region {
+                guard let jpeg = Self.regionImage(url: url, region: region) else { return nil }
+                return (base64: jpeg.base64EncodedString(), mime: "image/jpeg", encodedByteSize: jpeg.count)
+            }
             guard let image = ImageEncoder.thumbnail(url: url, maxPixelSize: ImageEncoder.maxLongestEdge) else { return nil }
             guard let encoded = InspectFrameOverlay.encode(image) else { return nil }
             return (base64: encoded.data.base64EncodedString(), mime: encoded.mime, encodedByteSize: encoded.data.count)
@@ -170,6 +180,7 @@ extension ToolExecutor {
         meta["byteSize"] = fileSize
         meta["encodedByteSize"] = encoded.encodedByteSize
         meta["coordinateGrid"] = InspectFrameOverlay.metadataNote
+        if let region { meta["region"] = region.payload }
         if let props = Self.imagePropertiesSummary(at: url) {
             meta["imageProperties"] = props
         }
@@ -183,7 +194,7 @@ extension ToolExecutor {
         )
     }
 
-    private func readVideo(editor: EditorViewModel, asset: MediaAsset, args: [String: Any], mapping: (clip: Clip, fps: Int)? = nil, preferredLocale: Locale? = nil) async throws -> ToolResult {
+    private func readVideo(editor: EditorViewModel, asset: MediaAsset, args: [String: Any], mapping: (clip: Clip, fps: Int)? = nil, preferredLocale: Locale? = nil, options: InspectMediaOptions) async throws -> ToolResult {
         guard asset.duration > 0 else { throw ToolError("Video has zero duration: \(asset.name)") }
 
         let range = try Self.sourceRange(args, duration: asset.duration)
@@ -196,14 +207,24 @@ extension ToolExecutor {
 
         // Frames/overview and transcription touch independent subsystems — run them concurrently
         let url = asset.url
-        let hasAudio = asset.hasAudio
+        let hasAudio = asset.hasAudio && options.readsAudio
         let wantsOverview = args.bool("overview") == true
         let requested = args.int("maxFrames") ?? Self.defaultReadVideoFrames
         let frameCount = max(1, min(requested, Self.readVideoMaxFrames))
-        async let visualTask = Self.extractVisual(
-            url: url, name: asset.name, overview: wantsOverview,
-            frameCount: frameCount, start: windowStart, end: windowEnd
-        )
+        let region = options.region
+        let wantsFrames = options.wantsFrames
+        async let visualTask: Visual? = {
+            guard wantsFrames else { return nil }
+            if let region {
+                let times = (0..<frameCount).map { windowStart + (windowEnd - windowStart) * (Double($0) + 0.5) / Double(frameCount) }
+                return .frames(try await Self.regionFrames(url: url, region: region, times: times))
+            }
+            return try await Self.extractVisual(
+                url: url, name: asset.name, overview: wantsOverview,
+                frameCount: frameCount, start: windowStart, end: windowEnd
+            )
+        }()
+        async let soundTask: Result<[SoundClassifier.Segment], Error>? = hasAudio ? Self.soundSegments(url: url, range: range) : nil
         async let transcriptTask: Result<TranscriptionResult, Error>? = {
             guard hasAudio else { return nil }
             do { return .success(try await TranscriptCache.shared.transcript(for: url, isVideo: true, range: range, preferredLocale: preferredLocale)) }
@@ -212,13 +233,21 @@ extension ToolExecutor {
 
         var imageBlocks: [ToolResult.Block] = []
         switch try await visualTask {
+        case nil:
+            break
         case .overview(let jpeg, let timestamps):
             meta["overview"] = ["tileTimestamps": timestamps.map { $0.jsonRounded(toPlaces: 3) }]
             imageBlocks = [.image(base64: jpeg.base64EncodedString(), mediaType: "image/jpeg")]
         case .frames(let frames):
             meta["frameTimestamps"] = frames.map { $0.timestamp.jsonRounded(toPlaces: 3) }
-            meta["coordinateGrid"] = InspectFrameOverlay.metadataNote
+            meta["coordinateGrid"] = region == nil ? InspectFrameOverlay.metadataNote : "grid labels are whole-picture 0-1 coordinates, origin top-left"
+            if let region { meta["region"] = region.payload }
             imageBlocks = frames.map { .image(base64: $0.jpeg.base64EncodedString(), mediaType: "image/jpeg") }
+        }
+        if let sound = await soundTask { meta.merge(Self.soundMeta(sound)) { a, _ in a } }
+        if asset.hasAudio, !options.readsAudio { meta["audioSkipped"] = true }
+        if let excerpt = options.excerpt {
+            imageBlocks.append(try await Self.mediaExcerpt(url: url, kind: excerpt, start: windowStart, end: windowEnd))
         }
 
         let transcriptOutcome = await transcriptTask
@@ -324,28 +353,39 @@ extension ToolExecutor {
         return ImageEncoder.encodeJPEG(InspectFrameOverlay.apply(composited), quality: quality)
     }
 
-    private func readAudio(editor: EditorViewModel, asset: MediaAsset, args: [String: Any], mapping: (clip: Clip, fps: Int)? = nil, preferredLocale: Locale? = nil) async throws -> ToolResult {
+    private func readAudio(editor: EditorViewModel, asset: MediaAsset, args: [String: Any], mapping: (clip: Clip, fps: Int)? = nil, preferredLocale: Locale? = nil, options: InspectMediaOptions) async throws -> ToolResult {
         let range = try Self.sourceRange(args, duration: asset.duration)
-        let transcript: TranscriptionResult
-        do {
-            transcript = try await TranscriptCache.shared.transcript(for: asset.url, isVideo: false, range: range, preferredLocale: preferredLocale)
-        } catch {
-            try Task.checkCancellation()
-            throw ToolError("Transcription failed: \(error.localizedDescription)")
-        }
-        try Task.checkCancellation()
-
+        guard options.region == nil else { throw ToolError("inspect_media.region applies to pictures, not audio.") }
+        guard options.excerpt != "video" else { throw ToolError("inspect_media.media: an audio file can only attach audio.") }
         var meta = Self.baseMeta(for: asset)
         if let range { meta["timeRange"] = [range.lowerBound, range.upperBound] }
-        let transcription = Self.transcriptionMeta(
-            from: transcript, mapping: mapping, includeWords: args.bool("wordTimestamps") ?? false
-        )
-        for (k, v) in transcription { meta[k] = v }
+        var blocks: [ToolResult.Block] = []
+        if options.readsAudio {
+            async let sound = Self.soundSegments(url: asset.url, range: range)
+            let transcript: TranscriptionResult
+            do {
+                transcript = try await TranscriptCache.shared.transcript(for: asset.url, isVideo: false, range: range, preferredLocale: preferredLocale)
+            } catch {
+                try Task.checkCancellation()
+                throw ToolError("Transcription failed: \(error.localizedDescription)")
+            }
+            try Task.checkCancellation()
+            let transcription = Self.transcriptionMeta(
+                from: transcript, mapping: mapping, includeWords: args.bool("wordTimestamps") ?? false
+            )
+            for (k, v) in transcription { meta[k] = v }
+            meta.merge(Self.soundMeta(await sound)) { a, _ in a }
+        } else {
+            meta["audioSkipped"] = true
+        }
+        if let excerpt = options.excerpt {
+            blocks.append(try await Self.mediaExcerpt(url: asset.url, kind: excerpt, start: range?.lowerBound ?? 0, end: range?.upperBound ?? asset.duration))
+        }
         if let mapping { meta["timelineMapping"] = Self.timelineMappingMeta(clip: mapping.clip, fps: mapping.fps) }
         guard let metaJSON = Self.jsonString(roundJSONFloatingPointNumbers(meta, toPlaces: 3)) else {
             throw ToolError("Failed to encode metadata")
         }
-        return .ok(metaJSON)
+        return ToolResult(content: blocks + [.text(metaJSON)], isError: false)
     }
 
     /// Same vocabulary as get_media assets, so one asset never describes itself two ways.
