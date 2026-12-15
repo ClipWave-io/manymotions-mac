@@ -14,7 +14,7 @@ struct ExportProjectToolTests {
             (["outputPath": "/tmp/out.mp4", "codec": "VP9"], "codec"),
             (["outputPath": "/tmp/out.mp4", "resolution": "8K"], "resolution"),
             (["mode": "edl", "outputPath": "/tmp/out.xml"], "mode"),
-            (["mode": "xml", "codec": "H.264", "outputPath": "/tmp/out.xml"], "codec only applies"),
+            (["mode": "xml", "codec": "H.264", "outputPath": "/tmp/out.xml"], "codec applies to video and audio"),
             (["outputPath": "relative.mp4"], "absolute"),
             (["outputPath": "/tmp/out.mov", "codec": "H.264"], ".mp4"),
         ]

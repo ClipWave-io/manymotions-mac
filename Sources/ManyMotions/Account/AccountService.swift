@@ -5,6 +5,7 @@ enum AccountTier: String, Decodable, Sendable {
     case none, pro, max
 
     var isPaid: Bool { self != .none }
+    var rank: Int { self == .none ? 0 : self == .pro ? 1 : 2 }
 
     var planLabel: String {
         switch self {

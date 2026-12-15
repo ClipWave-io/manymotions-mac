@@ -118,8 +118,18 @@ final class ToolExecutor {
 
         // project tools act on AppState before editor is available
         switch tool {
-        case .manageProject:
-            let result = await manageProject(args)
+        case .manageProject, .getAccount, .manageAccount, .getUsage:
+            let result: ToolResult
+            do {
+                switch tool {
+                case .getAccount: result = try getAccount(args)
+                case .manageAccount: result = try manageAccount(args)
+                case .getUsage: result = try await getUsage(args)
+                default: result = await manageProject(args)
+                }
+            } catch {
+                result = .error((error as? ToolError)?.message ?? error.localizedDescription)
+            }
             captureToolAnalytics(
                 toolName: tool.rawValue,
                 origin: origin,
@@ -292,7 +302,8 @@ final class ToolExecutor {
     private static func canReadInactiveProject(_ tool: ToolName) -> Bool {
         switch tool {
         case .getTimeline, .inspectTimeline, .getMedia, .inspectMedia, .searchMedia,
-             .getMulticam, .getTranscript, .detectBeats, .detectScenes, .inspectColor, .listModels, .sendFeedback:
+             .getMulticam, .getTranscript, .detectBeats, .detectScenes, .inspectColor, .listModels, .sendFeedback,
+             .getAccount, .getUsage, .manageAccount:
             true
         default:
             false

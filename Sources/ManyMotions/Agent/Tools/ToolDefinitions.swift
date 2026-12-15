@@ -79,6 +79,9 @@ enum ToolName: String, CaseIterable, Sendable {
 
     // Meta
     case sendFeedback = "send_feedback"
+    case getAccount = "get_account"
+    case manageAccount = "manage_account"
+    case getUsage = "get_usage"
     case readSkill = "read_skill"
     case manageSkills = "manage_skills"
 }
@@ -171,6 +174,33 @@ enum ToolDefinitions {
                     "timelineId": ["type": "string", "description": "Timeline id from get_media for timeline mode. Omit for the timeline open in the editor."],
                     "startFrame": ["type": "integer", "minimum": 0, "description": "Optional, timeline mode only. Only cuts with frame in [startFrame, endFrame)."],
                     "endFrame": ["type": "integer", "description": "Optional, timeline mode only. Exclusive end of the window."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .getAccount,
+            description: "Reads the user's ManyMotions account: status (signedIn, signedOut, loading, or unavailable), signInInProgress, the plans on offer {id, monthlyPriceUsd, monthlyCredits}, and topUpUsd {min, max}. When signed in it also returns email, plan (absent on the free plan), cancelsAtPeriodEnd, periodEnd, credits {remaining, spentThisPeriod}, canManageBilling, canTopUp, and upgradePlanIds (the plans manage_account can move to). Use it before generating when credits may be short, and after manage_account to see whether the user finished. Works with no project open.",
+            inputSchema: objectSchema()
+        ),
+        AgentTool(
+            name: .manageAccount,
+            description: "Opens an account flow the user finishes, like the app's buttons. sign_in opens ManyMotions sign-in in the browser. upgrade opens checkout for a bigger plan named by a planId from get_account's upgradePlanIds. top_up opens credit checkout for a whole number of dollars and needs a paid plan. Status opened only means the page is open: nothing changes until the user completes it, so recheck get_account. Downgrades, cancellation, and sign-out aren't available here; point the user to Settings › Account. No-op statuses: alreadySignedIn, alreadyOnPlan, inProgress, loading.",
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["sign_in", "upgrade", "top_up"], "description": "Account flow to open."],
+                    "planId": ["type": "string", "description": "upgrade only. A plan id from get_account's upgradePlanIds."],
+                    "dollars": ["type": "integer", "description": "top_up only. Whole US dollars, within get_account's topUpUsd range."],
+                ],
+                required: ["action"]
+            )
+        ),
+        AgentTool(
+            name: .getUsage,
+            description: "Reads the signed-in user's generation credit spending across this Mac's projects for one range: total and refunded credits, the generation count, a breakdown ranked by spend (by type, model id, or project), and the 25 most recent entries {kind, model, credits, createdAt, projectId, projectName}; refunds carry negative credits. Use it when the user asks what they spent or which model or project cost the most. Works with no project open.",
+            inputSchema: objectSchema(
+                properties: [
+                    "range": ["type": "string", "enum": ["current_cycle", "previous_cycle", "last_7_days", "last_14_days", "last_30_days"], "description": "Optional. Default last_30_days. Billing-cycle ranges are refused until the server reports cycles."],
+                    "groupBy": ["type": "string", "enum": ["type", "model", "project"], "description": "Optional. How breakdown groups spend. Default type."],
                 ]
             )
         ),
