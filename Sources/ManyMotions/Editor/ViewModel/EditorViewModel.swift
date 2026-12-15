@@ -98,6 +98,11 @@ final class EditorViewModel {
     var smoothSlowMotionRendering: Set<String> = []
     var smoothSlowMotionReady: Set<String> = []
     var smoothSlowMotionFailures: [String: String] = [:]
+    // MARK: - Microphone recording
+
+    var audioRecording: AudioRecordingSession?
+    var audioRecordingStarting = false
+    @ObservationIgnored let microphoneRecorder = MicrophoneRecorder()
     var speechAnalyzingCount: Int = 0
     var speakerRegistry: [SpeakerRegistryEntry] = []
     /// Timeline History: automatic snapshots after each committed edit plus named ones, oldest first.

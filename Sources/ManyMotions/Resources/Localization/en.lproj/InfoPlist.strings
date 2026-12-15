@@ -2,3 +2,6 @@
 
 "CFBundleTypeName" = "ManyMotions Project";
 "UTTypeDescription" = "ManyMotions Project";
+
+/* Shown when ManyMotions asks for microphone access. */
+"NSMicrophoneUsageDescription" = "ManyMotions records voiceovers and other audio from your microphone directly onto the timeline.";

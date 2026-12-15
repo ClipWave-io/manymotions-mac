@@ -4,6 +4,8 @@ enum ExportFormat {
     case h264, h265, prores, xml, fcpxml
     /// HEVC Main10, BT.2020 + HLG — preserves 10-bit HDR (via AVAssetWriter).
     case hevcHDR
+    /// Audio-only mixdowns.
+    case aac, wav
 
     var fileExtension: String {
         switch self {
@@ -11,6 +13,8 @@ enum ExportFormat {
         case .prores, .hevcHDR: "mov"
         case .xml: "xml"
         case .fcpxml: "fcpxml"
+        case .aac: "m4a"
+        case .wav: "wav"
         }
     }
 
@@ -19,10 +23,13 @@ enum ExportFormat {
         case .h264, .h265: .mp4
         case .prores, .hevcHDR: .mov
         case .xml, .fcpxml: nil
+        case .aac: .m4a
+        case .wav: .wav
         }
     }
 
     var isHDR: Bool { self == .hevcHDR }
+    var isAudioOnly: Bool { self == .aac || self == .wav }
 }
 
 enum ExportResolution: String, CaseIterable, Identifiable {
@@ -93,7 +100,7 @@ enum VideoCodec: String, CaseIterable, Identifiable {
         case .h265: self = .h265
         case .prores: self = .prores
         case .hevcHDR: self = .hdr
-        case .xml, .fcpxml: return nil
+        case .xml, .fcpxml, .aac, .wav: return nil
         }
     }
 }
@@ -103,6 +110,8 @@ extension ExportFormat {
         switch self {
         case .xml: "XML"
         case .fcpxml: "FCPXML"
+        case .aac: "AAC"
+        case .wav: "WAV"
         default: VideoCodec(exportFormat: self)?.rawValue ?? "Video"
         }
     }

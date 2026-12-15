@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 enum ExportDestination: String, CaseIterable, Identifiable {
     case video = "Video"
+    case audio = "Audio"
     case timeline = "Timeline"
     case manyMotionsProject = "ManyMotions Project"
 
@@ -11,8 +12,44 @@ enum ExportDestination: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .video: L10n.key("Video")
+        case .audio: L10n.key("Audio")
         case .timeline: L10n.key("Timeline")
         case .manyMotionsProject: L10n.key("ManyMotions Project")
+        }
+    }
+}
+
+enum AudioExportFormat: String, CaseIterable, Identifiable {
+    case aac = "AAC"
+    case wav = "WAV"
+
+    var id: String { rawValue }
+
+    var exportFormat: ExportFormat {
+        switch self {
+        case .aac: .aac
+        case .wav: .wav
+        }
+    }
+
+    var containerLabel: String {
+        switch self {
+        case .aac: "MPEG-4 Audio (.m4a)"
+        case .wav: "WAVE (.wav)"
+        }
+    }
+
+    var qualityLabel: String {
+        switch self {
+        case .aac: "256 kbps · 48 kHz · Stereo"
+        case .wav: "24-bit · 48 kHz · Stereo"
+        }
+    }
+
+    var bytesPerSecond: Double {
+        switch self {
+        case .aac: Double(AudioMixdownExporter.aacBitRate) / 8
+        case .wav: AudioMixdownExporter.sampleRate * Double(AudioMixdownExporter.channelCount * AudioMixdownExporter.wavBitDepth / 8)
         }
     }
 }
@@ -67,6 +104,7 @@ struct ExportView: View {
     @State private var fcpxmlVersion: FCPXMLVersion = .default
     @State private var fcpxmlTarget: FCPXMLTarget = .default
     @State private var codec: VideoCodec = .h264
+    @State private var audioFormat: AudioExportFormat = .aac
     @State private var resolution: ExportResolution = .matchTimeline
     @State private var submissionError: String?
     @State private var manyMotionsSummary: (collect: Int, missing: Int, bytes: Int64) = (0, 0, 0)
@@ -146,6 +184,8 @@ struct ExportView: View {
                     switch destination {
                     case .video:
                         videoSettings
+                    case .audio:
+                        audioSettings
                     case .timeline:
                         timelineSettings
                     case .manyMotionsProject:
@@ -216,6 +256,33 @@ struct ExportView: View {
 
             settingRow(label: L10n.string("Frame Rate")) {
                 Text(verbatim: "\(exportTimeline.fps) fps")
+                    .foregroundStyle(AppTheme.Text.tertiaryColor)
+            }
+        }
+    }
+
+    private var audioSettings: some View {
+        VStack(spacing: AppTheme.Spacing.zero) {
+            settingRow(label: L10n.string("Format")) {
+                Picker(String(), selection: $audioFormat) {
+                    ForEach(AudioExportFormat.allCases) { format in
+                        Text(verbatim: format.rawValue).tag(format)
+                    }
+                }
+                .labelsHidden()
+            }
+
+            Divider().opacity(AppTheme.Opacity.moderate)
+
+            settingRow(label: L10n.string("File Type")) {
+                Text(verbatim: audioFormat.containerLabel)
+                    .foregroundStyle(AppTheme.Text.tertiaryColor)
+            }
+
+            Divider().opacity(AppTheme.Opacity.moderate)
+
+            settingRow(label: L10n.string("Quality")) {
+                Text(verbatim: audioFormat.qualityLabel)
                     .foregroundStyle(AppTheme.Text.tertiaryColor)
             }
         }
@@ -503,6 +570,12 @@ struct ExportView: View {
                 let out = resolution.renderSize(for: CGSize(width: exportTimeline.width, height: exportTimeline.height))
                 Text(verbatim: "\(Int(out.width))×\(Int(out.height))")
                 Text(verbatim: codec.containerLabel)
+            case .audio:
+                HStack(spacing: AppTheme.Spacing.xs) {
+                    Image(systemName: "doc")
+                    Text(verbatim: "~\(ByteCountFormatter.string(fromByteCount: Int64(audioFormat.bytesPerSecond * Double(exportTimeline.totalFrames) / Double(max(1, exportTimeline.fps))), countStyle: .file))")
+                }
+                Text(verbatim: audioFormat.containerLabel)
             case .timeline:
                 Text(verbatim: "\(exportTimeline.width)×\(exportTimeline.height)")
                 Text(verbatim: timelineFormat.extensionLabel)
@@ -627,6 +700,7 @@ struct ExportView: View {
         case .timeline: timelineFormat.exportFormat
         case .manyMotionsProject: .xml   // ManyMotions Project has its own path; never rendered.
         case .video: codec.exportFormat
+        case .audio: audioFormat.exportFormat
         }
     }
 
@@ -664,6 +738,10 @@ struct ExportView: View {
             .movie
         case .h264, .h265:
             .mpeg4Movie
+        case .aac:
+            .mpeg4Audio
+        case .wav:
+            .wav
         }
         panel.allowedContentTypes = [contentType]
         panel.nameFieldStringValue = "\(exportTimeline.name).\(format.fileExtension)"

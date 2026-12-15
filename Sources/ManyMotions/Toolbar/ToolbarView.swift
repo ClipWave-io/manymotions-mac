@@ -44,6 +44,7 @@ struct ToolbarView: View {
             HStack(spacing: AppTheme.Spacing.md) {
                 textGlyphButton("T", help: L10n.string("Add Text"), action: { _ = editor.addTextClip() })
                 markerButton
+                AudioRecordButton()
             }
 
             Spacer()

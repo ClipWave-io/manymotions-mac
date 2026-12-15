@@ -84,7 +84,14 @@ extension ToolExecutor {
             }
         }
 
-        let format = try mode == .video ? ExportFormat.videoCodec(named: input.codec) : nil
+        if mode != .audio, input.audioFormat != nil {
+            throw ToolError("export_project: audioFormat only applies to audio mode")
+        }
+        let format: ExportFormat? = switch mode {
+        case .video: try ExportFormat.videoCodec(named: input.codec)
+        case .audio: try ExportFormat.audioFormat(named: input.audioFormat)
+        default: nil
+        }
         let resolution = try mode == .video ? ExportResolution.exportPreset(named: input.resolution) : .matchTimeline
 
         let timeline: Timeline
@@ -119,6 +126,20 @@ extension ToolExecutor {
             return try enqueueExport(
                 editor, timeline: timeline, mode: mode, format: format,
                 resolution: resolution, target: .default, outputURL: outputURL
+            )
+        case .audio:
+            guard let format else {
+                throw ToolError("export_project: audioFormat is required for audio mode")
+            }
+            guard timeline.totalFrames > 0 else {
+                throw ToolError("export_project: timeline is empty")
+            }
+            guard Self.hasAudibleAudio(timeline) else {
+                throw ToolError("export_project: the timeline has no unmuted audio clips")
+            }
+            return try enqueueExport(
+                editor, timeline: timeline, mode: mode, format: format,
+                resolution: .matchTimeline, target: .default, outputURL: outputURL
             )
         case .xml:
             return try enqueueExport(
@@ -186,6 +207,13 @@ extension ToolExecutor {
         ]
         if !warnings.isEmpty { payload["warnings"] = warnings }
         return try jsonResult(payload)
+    }
+
+    /// Audio clips on unmuted audio tracks (linked and nested audio live there too).
+    private static func hasAudibleAudio(_ timeline: Timeline) -> Bool {
+        timeline.tracks.contains { track in
+            track.type == .audio && !track.muted && !track.clips.isEmpty
+        }
     }
 
     private func nestExportWarnings(_ editor: EditorViewModel, timeline: Timeline) -> [String] {
@@ -325,9 +353,10 @@ private extension ManyMotionsProjectExporter.Report {
 }
 
 private struct ExportProjectArgs: DecodableToolArgs {
-    static let allowedKeys: Set<String> = ["mode", "codec", "resolution", "outputPath", "overwrite", "fcpxmlTarget", "timelineId"]
+    static let allowedKeys: Set<String> = ["mode", "codec", "resolution", "audioFormat", "outputPath", "overwrite", "fcpxmlTarget", "timelineId"]
 
     var mode: String?
+    var audioFormat: String?
     var codec: String?
     var resolution: String?
     var outputPath: String?
@@ -338,6 +367,7 @@ private struct ExportProjectArgs: DecodableToolArgs {
 
 private enum ExportProjectMode: String {
     case video
+    case audio
     case xml
     case fcpxml
     case manymotions
@@ -348,7 +378,7 @@ private enum ExportProjectMode: String {
             return
         }
         guard let mode = Self(rawValue: raw.normalizedExportOption) else {
-            throw ToolError("export_project: mode must be video, xml, fcpxml, or manymotions")
+            throw ToolError("export_project: mode must be video, audio, xml, fcpxml, or manymotions")
         }
         self = mode
     }
@@ -356,6 +386,7 @@ private enum ExportProjectMode: String {
     func fileExtension(format: ExportFormat?) -> String {
         switch self {
         case .video: format?.fileExtension ?? ExportFormat.h264.fileExtension
+        case .audio: format?.fileExtension ?? ExportFormat.aac.fileExtension
         case .xml: "xml"
         case .fcpxml: "fcpxml"
         case .manymotions: Project.fileExtension
@@ -371,6 +402,7 @@ private enum ExportProjectMode: String {
     func label(format: ExportFormat?) -> String {
         switch self {
         case .video: format?.displayName ?? "Video"
+        case .audio: format?.displayName ?? "AAC"
         case .xml: "XML"
         case .fcpxml: "FCPXML"
         case .manymotions: "ManyMotions Project"
@@ -379,6 +411,16 @@ private enum ExportProjectMode: String {
 }
 
 private extension ExportFormat {
+    static func audioFormat(named raw: String?) throws -> ExportFormat {
+        guard let raw else { return .aac }
+        switch raw.normalizedExportOption {
+        case "aac", "m4a": return .aac
+        case "wav", "wave": return .wav
+        default:
+            throw ToolError("export_project: audioFormat must be aac or wav")
+        }
+    }
+
     static func videoCodec(named raw: String?) throws -> ExportFormat {
         guard let raw else { return .h264 }
         switch raw.normalizedExportOption {

@@ -17,7 +17,9 @@
             "Mark In and Out in the viewer for source media, then drag the marked range to the timeline.",
             "Skim the viewer's scrub bar to preview frames without moving the playhead.",
             "1.25× playback speed, a Hand tool (H) to pan the timeline, and Zoom to Fit (Shift-Z).",
-            "Custom keyboard shortcuts in Settings › Shortcuts, with presets for DaVinci Resolve, Premiere Pro, Final Cut Pro, and CapCut layouts."
+            "Custom keyboard shortcuts in Settings › Shortcuts, with presets for DaVinci Resolve, Premiere Pro, Final Cut Pro, and CapCut layouts.",
+            "Audio-only export: render the timeline's mix as AAC (.m4a) or WAV, from the Export dialog or the Agent.",
+            "Record audio from your microphone straight onto the timeline at the playhead."
           ]
         }
       ]

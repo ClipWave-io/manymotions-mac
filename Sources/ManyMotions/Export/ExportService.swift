@@ -17,7 +17,8 @@ enum ExportError: LocalizedError {
 }
 
 struct ExportRunReport {
-    let outputSize: CGSize
+    /// Nil for audio-only exports.
+    let outputSize: CGSize?
     let offlineMediaRefs: Set<String>
     let unprocessableMediaRefs: Set<String>
 }
@@ -192,6 +193,20 @@ final class ExportService {
                     analytics.fail()
                 }
             }
+            return
+        }
+        if format.isAudioOnly {
+            let analytics = ExportAnalyticsRun(mode: "audio", format: format, resolution: nil, context: analyticsContext)
+            analytics.begin()
+            await exportAudio(
+                timeline: timeline,
+                resolver: resolver,
+                resolveTimeline: resolveTimeline,
+                format: format,
+                missingMediaRefs: missingMediaRefs,
+                outputURL: outputURL,
+                analytics: analytics
+            )
             return
         }
         let videoAnalytics = ExportAnalyticsRun(
@@ -424,6 +439,80 @@ final class ExportService {
     }
 
     /// Encode HEVC Main10 HDR; `HDRVideoExporter` converts the composition's SDR 709 frames to HLG.
+    private func exportAudio(
+        timeline: Timeline,
+        resolver: MediaResolver,
+        resolveTimeline: @escaping @Sendable (String) -> Timeline?,
+        format: ExportFormat,
+        missingMediaRefs: Set<String>,
+        outputURL: URL,
+        analytics: ExportAnalyticsRun
+    ) async {
+        Log.export.notice("audio export requested format=\(format.fileExtension)", telemetry: "Export started",
+                          data: ["format": format.fileExtension, "totalFrames": timeline.totalFrames])
+        do {
+            try checkCancellation()
+            let mediaURLs = resolver.expectedURLMap()
+            for track in timeline.tracks {
+                for clip in track.clips where clip.hasDenoiseEnabled && clip.denoiseAmount > 0 {
+                    try Task.checkCancellation()
+                    guard !missingMediaRefs.contains(clip.mediaRef), let url = mediaURLs[clip.mediaRef] else { continue }
+                    do {
+                        _ = try await AudioEnhancer.denoisedAudio(for: url, mediaRef: clip.mediaRef)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        Log.export.error("denoise bake failed — exporting original audio. mediaRef=\(clip.mediaRef): \(Log.detail(error))")
+                    }
+                }
+            }
+            let canvas = CGSize(width: timeline.width, height: timeline.height)
+            let result = try await CompositionBuilder.build(
+                timeline: timeline,
+                resolveURL: { mediaURLs[$0] },
+                resolveTimeline: resolveTimeline,
+                missingMediaRefs: missingMediaRefs,
+                renderSize: canvas
+            )
+            try checkCancellation()
+            let duration = CMTime(value: CMTimeValue(timeline.totalFrames), timescale: CMTimeScale(max(1, timeline.fps)))
+            let inputs = AudioMixdownExporter.Inputs(composition: result.composition, audioMix: result.audioMix)
+            let task = Task {
+                try await withStagedOutput(to: outputURL) { stagingURL in
+                    setPhase(.exporting)
+                    try await AudioMixdownExporter.export(
+                        inputs, duration: duration, format: format, to: stagingURL,
+                        onProgress: { [weak self] p in Task { @MainActor in self?.setProgress(p) } }
+                    )
+                }
+            }
+            activeCancellation = { task.cancel() }
+            try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            lastReport = ExportRunReport(
+                outputSize: nil,
+                offlineMediaRefs: result.offlineMediaRefs,
+                unprocessableMediaRefs: result.unprocessableMediaRefs
+            )
+            setProgress(1)
+            Log.export.notice("audio export ok", telemetry: "Export finished", data: ["format": format.fileExtension])
+            analytics.finish()
+        } catch {
+            if Self.isCancellation(error) {
+                wasCancelled = true
+                Log.export.notice("audio export cancelled", telemetry: "Export cancelled")
+            } else {
+                self.error = Log.detail(error)
+                Log.export.error("audio export failed: \(Log.detail(error))", telemetry: "Export failed",
+                                 data: ["format": format.fileExtension, "error": Log.detail(error)])
+                analytics.fail()
+            }
+        }
+    }
+
     private func exportHDR(
         timeline: Timeline,
         resolver: MediaResolver,
@@ -617,8 +706,8 @@ final class ExportService {
             }
         case .prores:
             AVAssetExportPresetAppleProRes422LPCM
-        case .xml, .fcpxml, .hevcHDR:
-            AVAssetExportPresetPassthrough // unreachable — timeline formats and HDR return early
+        case .xml, .fcpxml, .hevcHDR, .aac, .wav:
+            AVAssetExportPresetPassthrough // unreachable — timeline, HDR, and audio formats return early
         }
     }
 }
