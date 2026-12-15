@@ -370,7 +370,7 @@ extension ToolExecutor {
                 preset: AVAssetExportPresetLowQuality
             )
             defer { try? FileManager.default.removeItem(at: mp4) }
-            videoURL = try await GenerationBackend.uploadReference(fileURL: mp4, contentType: "video/mp4")
+            videoURL = try await GenerationBackend.uploadReference(fileURL: mp4, contentType: "video/mp4").url
             spanSeconds = Double(end - start) / Double(max(1, editor.timeline.fps))
             placementStartFrame = start
         }

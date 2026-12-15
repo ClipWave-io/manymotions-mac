@@ -694,7 +694,7 @@ struct ToolExecutorReadOnlyTests {
 
     // MARK: - list_models
 
-    /// ModelCatalog populates from Convex over the network — empty in tests. These verify
+    /// ModelCatalog populates from the ManyMotions API over the network — empty in tests. These verify
     /// shape and filter contract regardless of whether the catalog has any entries.
 
     @Test func listModelsReturnsWrappedShape() async throws {
@@ -705,7 +705,7 @@ struct ToolExecutorReadOnlyTests {
     }
 
     @Test func listModelsReportsCatalogNotLoadedInTestEnvironment() async throws {
-        // No Convex connection → catalog stays unloaded. Agents must use this to disambiguate
+        // No API fetch → catalog stays unloaded. Agents must use this to disambiguate
         // empty results from "catalog not synced yet".
         let h = ToolHarness()
         let body = try await h.runOK("list_models") as? [String: Any]

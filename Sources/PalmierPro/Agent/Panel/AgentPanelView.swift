@@ -356,10 +356,6 @@ struct AgentPanelView: View {
             return ErrorCTA(title: L10n.string("View plans")) {
                 SettingsWindowController.shared.show(tab: .account)
             }
-        case .unavailable(let model) where model.requiresPaidHostedPlan && !AccountService.shared.isPaid:
-            return ErrorCTA(title: L10n.string("View plans")) {
-                SettingsWindowController.shared.show(tab: .account)
-            }
         case .unavailable:
             return ErrorCTA(title: L10n.string("Open Settings")) {
                 SettingsWindowController.shared.show(tab: .agent)
@@ -376,10 +372,10 @@ struct AgentPanelView: View {
         case .insufficientCredits(let message), .upstream(let message):
             message
         case .unavailable(let model):
-            if model.requiresPaidHostedPlan && !AccountService.shared.isPaid {
-                L10n.string("Subscribe or add your own API key to use this model.")
-            } else {
+            if model.isHosted {
                 model.provider.chatPresentation.unavailableMessage
+            } else {
+                L10n.string("Add your own API key to use this model.")
             }
         case .refusal:
             L10n.string("The selected model refused this request. Revise the prompt and try again.")
@@ -464,7 +460,7 @@ struct AgentPanelView: View {
 
     private func missingKeyPrimaryAction(account: AccountService) {
         if !account.isSignedIn {
-            Task { await account.signInWithGoogle() }
+            account.signIn()
         } else {
             SettingsWindowController.shared.show(tab: .account)
         }

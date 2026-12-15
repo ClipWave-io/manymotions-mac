@@ -72,17 +72,19 @@ enum AgentReasoningEffort: String, CaseIterable, Sendable {
 enum AgentModel: String, CaseIterable, Codable, Sendable {
     case sonnet5 = "claude-sonnet-5"
     case opus5 = "claude-opus-5"
+    case haiku55 = "claude-haiku-5-5"
     case fable5 = "claude-fable-5"
     case luna = "gpt-5.6-luna"
     case terra = "gpt-5.6-terra"
     case sol = "gpt-5.6-sol"
 
-    static let defaultModel: AgentModel = .terra
+    static let defaultModel: AgentModel = .sonnet5
 
     var displayName: String {
         switch self {
         case .sonnet5: "Sonnet 5"
         case .opus5: "Opus 5"
+        case .haiku55: "Haiku 5.5"
         case .fable5: "Fable 5"
         case .luna: "GPT-5.6 Luna"
         case .terra: "GPT-5.6 Terra"
@@ -92,15 +94,19 @@ enum AgentModel: String, CaseIterable, Codable, Sendable {
 
     var provider: AgentProvider {
         switch self {
-        case .sonnet5, .opus5, .fable5: .anthropic
+        case .sonnet5, .opus5, .haiku55, .fable5: .anthropic
         case .luna, .terra, .sol: .openAI
         }
     }
 
     var maxOutputTokens: Int { 64_000 }
 
-    var requiresPaidHostedPlan: Bool {
-        self == .fable5 || self == .sol
+    /// Models the ManyMotions server runs; the rest need the user's own API key.
+    var isHosted: Bool {
+        switch self {
+        case .sonnet5, .opus5, .haiku55: true
+        case .fable5, .luna, .terra, .sol: false
+        }
     }
 
     static func persisted(_ rawValue: String) -> AgentModel? {
@@ -151,11 +157,10 @@ enum AgentRouting {
     static func route(
         model: AgentModel,
         credentials: AgentCredentialSnapshot,
-        hasHostedCredits: Bool,
-        hasPaidPlan: Bool
+        hasHostedCredits: Bool
     ) -> AgentRoute {
         if !credentials[model.provider].isEmpty { return .direct }
-        if model.requiresPaidHostedPlan && !hasPaidPlan { return .unavailable }
+        guard model.isHosted else { return .unavailable }
         return hasHostedCredits ? .hosted : .unavailable
     }
 }
@@ -215,15 +220,15 @@ struct AgentRequestContext: Equatable, Sendable {
     let projectID: String?
 
     func apply(to request: inout URLRequest, telemetryEnabled: Bool) {
-        request.setValue(conversationID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Conversation-Id")
-        request.setValue(traceID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Trace-Id")
-        request.setValue(spanID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Span-Id")
-        request.setValue(inputMessageID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Input-Message-Id")
-        request.setValue(outputMessageID.uuidString.lowercased(), forHTTPHeaderField: "X-Palmier-Output-Message-Id")
+        request.setValue(conversationID.uuidString.lowercased(), forHTTPHeaderField: "X-MM-Conversation-Id")
+        request.setValue(traceID.uuidString.lowercased(), forHTTPHeaderField: "X-MM-Trace-Id")
+        request.setValue(spanID.uuidString.lowercased(), forHTTPHeaderField: "X-MM-Span-Id")
+        request.setValue(inputMessageID.uuidString.lowercased(), forHTTPHeaderField: "X-MM-Input-Message-Id")
+        request.setValue(outputMessageID.uuidString.lowercased(), forHTTPHeaderField: "X-MM-Output-Message-Id")
         if let projectID, !projectID.isEmpty {
-            request.setValue(projectID, forHTTPHeaderField: "X-Palmier-Project-Id")
+            request.setValue(projectID, forHTTPHeaderField: "X-MM-Project-Id")
         }
-        request.setValue(telemetryEnabled ? "1" : "0", forHTTPHeaderField: "X-Palmier-Agent-Telemetry")
+        request.setValue(telemetryEnabled ? "1" : "0", forHTTPHeaderField: "X-MM-Agent-Telemetry")
     }
 }
 

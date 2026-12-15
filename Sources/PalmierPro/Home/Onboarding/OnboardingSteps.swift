@@ -125,13 +125,15 @@ private struct OnboardingFlowLayout: SwiftUI.Layout {
 struct OnboardingAccountStep: View {
     @Bindable var account: AccountService
     let sampleState: OnboardingSampleState
-    let signInFailed: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.xxl) {
             VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
                 OnboardingTitle(title)
                 OnboardingDetail(detail)
+            }
+            if account.isSigningIn {
+                SignInCodeField(account: account)
             }
             if let failure {
                 Text(failure)
@@ -154,15 +156,15 @@ struct OnboardingAccountStep: View {
     private var detail: String {
         account.isSignedIn
             ? L10n.string("Watch the tutorial or start creating.")
-            : L10n.string("Sign in to receive 250 free credits for AI chat and generation.")
+            : L10n.string("Sign in to ManyMotions to use AI chat and generation.")
     }
 
     private var failure: String? {
         if sampleState == .failed {
             return L10n.string("Sample project couldn’t be opened. Try again.")
         }
-        if signInFailed, !account.isSignedIn {
-            return L10n.string("Sign-in couldn’t be completed. Try again.")
+        if !account.isSignedIn, let error = account.lastError {
+            return error
         }
         return nil
     }

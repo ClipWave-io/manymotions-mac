@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 /// Backend-owned activity for the current project.
@@ -6,6 +5,7 @@ struct ProjectActivityView: View {
     let projectId: String?
 
     private static let listHeight: CGFloat = 420
+    private static let pollInterval: Duration = .seconds(5)
 
     @State private var entries: [BackendProjectActivityEntry] = []
     @State private var isLoading = true
@@ -68,7 +68,7 @@ struct ProjectActivityView: View {
         .padding(AppTheme.Spacing.md)
         .frame(width: 340)
         .task(id: projectId) {
-            await subscribe()
+            await pollActivity()
         }
     }
 
@@ -123,8 +123,9 @@ struct ProjectActivityView: View {
             : CostEstimator.localizedDescription(entry.credits)
     }
 
+    /// Refreshes while the popover is open; SwiftUI cancels the task when it closes.
     @MainActor
-    private func subscribe() async {
+    private func pollActivity() async {
         entries = []
         unavailableMessage = nil
         isLoading = true
@@ -134,28 +135,22 @@ struct ProjectActivityView: View {
             unavailableMessage = L10n.string("Save this project to view activity")
             return
         }
-        guard let publisher = GenerationBackend.subscribeToProjectActivity(projectId: projectId) else {
-            isLoading = false
-            unavailableMessage = L10n.string("Activity unavailable")
-            return
-        }
 
-        do {
-            for try await update in publisher.values {
+        while !Task.isCancelled {
+            do {
+                let update = try await GenerationBackend.projectActivity(projectId: projectId)
                 guard !Task.isCancelled else { return }
                 entries = update
-                isLoading = false
+                unavailableMessage = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                Log.generation.warning("project activity failed: \(error.localizedDescription)")
+                if entries.isEmpty {
+                    unavailableMessage = L10n.string("Activity unavailable")
+                }
             }
-            guard !Task.isCancelled else { return }
-            if isLoading {
-                isLoading = false
-                unavailableMessage = L10n.string("Activity unavailable")
-            }
-        } catch {
-            guard !Task.isCancelled else { return }
-            Log.generation.warning("project activity failed: \(error.localizedDescription)")
             isLoading = false
-            unavailableMessage = L10n.string("Activity unavailable")
+            try? await Task.sleep(for: Self.pollInterval)
         }
     }
 }

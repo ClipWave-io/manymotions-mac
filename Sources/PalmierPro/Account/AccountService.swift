@@ -1,9 +1,5 @@
 import AppKit
 import Foundation
-import Combine
-import ClerkKit
-import ClerkConvex
-@preconcurrency import ConvexMobile
 
 enum AccountTier: String, Decodable, Sendable {
     case none, pro, max
@@ -88,28 +84,40 @@ private struct OkResponse: Decodable, Sendable {
     let ok: Bool
 }
 
+enum AuthState: Equatable, Sendable {
+    case loading
+    case authenticated
+    case unauthenticated
+}
+
 @Observable
 @MainActor
 final class AccountService {
     static let shared = AccountService()
 
     private static let allowedBillingHosts: Set<String> = [
+        "manymotions.com",
+        "www.manymotions.com",
+        "dev.manymotions.com",
         "checkout.stripe.com",
         "billing.stripe.com",
+        "whop.com",
     ]
+    nonisolated private static let tokenAccount = "manymotions-api-token"
+    private static let accountPollInterval: Duration = .seconds(60)
 
     private(set) var isLoading: Bool = true
     private(set) var isMisconfigured: Bool = false
     private(set) var account: AccountResponse?
     private(set) var availablePlans: [AvailablePlan] = []
     private(set) var lastError: String?
+    /// True while the browser hand-off is waiting for the `manymotions://auth` callback or a pasted code.
     private(set) var isSigningIn: Bool = false
     private(set) var isBuyingCredits: Bool = false
-    private(set) var authState: AuthState<String> = .loading
+    private(set) var authState: AuthState = .loading
 
     var isSignedIn: Bool {
-        guard !isMisconfigured, case .authenticated = authState else { return false }
-        return true
+        !isMisconfigured && authState == .authenticated
     }
     var aiAllowed: Bool { isSignedIn && !isMisconfigured }
     var tier: AccountTier { account?.user.tier ?? .none }
@@ -125,10 +133,9 @@ final class AccountService {
     var remainingCredits: Int { max(0, (budgetCredits ?? 0) - spentCredits) }
     var hasCredits: Bool { remainingCredits > 0 }
 
-    @ObservationIgnored private(set) var convex: ConvexClientWithAuth<String>?
-    @ObservationIgnored private var accountSubscription: AnyCancellable?
-    @ObservationIgnored private var plansSubscription: AnyCancellable?
-    @ObservationIgnored private var authStateTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingSignInState: String?
+    @ObservationIgnored private var accountPollTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var didConfigure = false
     @ObservationIgnored private var buyCreditsTask: Task<Void, Never>?
 
@@ -138,227 +145,202 @@ final class AccountService {
         guard !didConfigure else { return }
         didConfigure = true
 
-        guard let publishableKey = BackendConfig.clerkPublishableKey,
-              let deploymentURL = BackendConfig.convexDeploymentURL
-        else {
+        guard ManyMotionsAPI.baseURL != nil else {
             isMisconfigured = true
             isLoading = false
-            Log.account.warning(
-                "account backend misconfigured",
-                telemetry: "Account backend misconfigured",
-                data: [
-                    "hasClerkKey": BackendConfig.clerkPublishableKey != nil,
-                    "hasConvexURL": BackendConfig.convexDeploymentURL != nil
-                ]
-            )
+            authState = .unauthenticated
+            Log.account.warning("account backend misconfigured", telemetry: "Account backend misconfigured")
             return
         }
-
-        let keychainConfig = BackendConfig.clerkKeychainAccessGroup
-            .map { Clerk.Options.KeychainConfig(accessGroup: $0) } ?? .init()
-        Clerk.configure(
-            publishableKey: publishableKey,
-            options: Clerk.Options(
-                keychainConfig: keychainConfig,
-                redirectConfig: .init(
-                    redirectUrl: "palmier://callback",
-                    callbackUrlScheme: "palmier"
-                )
-            )
-        )
-        convex = ConvexClientWithAuth(
-            deploymentUrl: deploymentURL.absoluteString,
-            authProvider: ClerkConvexAuthProvider()
-        )
         Log.account.notice("account configured", telemetry: "Account configured")
-        startPlansSubscription()
-
-        startAuthObservation()
-    }
-
-    private func startAuthObservation() {
-        guard let convex else { return }
-        authStateTask = Task { @MainActor [weak self] in
-            // Wait for Clerk to restore any cached session first.
-            for _ in 0..<50 where !Clerk.shared.isLoaded {
-                try? await Task.sleep(nanoseconds: 100_000_000)
-            }
-            for await state in convex.authState.values {
-                guard let self else { return }
-                self.authState = state
-                switch state {
-                case .loading:
-                    Log.account.notice("auth state loading", telemetry: "Auth state changed", data: ["state": "loading"])
-                    self.isLoading = true
-                case .authenticated:
-                    Log.account.notice("auth state authenticated", telemetry: "Auth state changed", data: ["state": "authenticated"])
-                    await self.provisionAndSubscribe()
-                    self.isLoading = false
-                case .unauthenticated:
-                    Log.account.notice("auth state unauthenticated", telemetry: "Auth state changed", data: ["state": "unauthenticated"])
-                    self.clearAccount()
-                    self.isLoading = Clerk.shared.session != nil
-                }
+        Task { @MainActor [weak self] in
+            let token = await Self.loadStoredToken()
+            guard let self else { return }
+            if let token {
+                self.beginSession(token: token)
+            } else {
+                self.authState = .unauthenticated
+                self.isLoading = false
             }
         }
     }
 
-    private func provisionAndSubscribe() async {
-        guard let convex else { return }
+    // MARK: - Sign-in (browser hand-off, contract §1)
 
-        let user = Clerk.shared.user
-        let name = [user?.firstName, user?.lastName]
-            .compactMap { $0 }
-            .joined(separator: " ")
-        Telemetry.setUser(
-            id: user?.id,
-            email: user?.primaryEmailAddress?.emailAddress,
-            username: name.isEmpty ? nil : name
+    func signIn() {
+        guard !isMisconfigured, let origin = ManyMotionsAPI.webOrigin else { return }
+        let state = Self.makeState()
+        var components = URLComponents(
+            url: origin.appendingPathComponent("mac/connect"),
+            resolvingAgainstBaseURL: false
         )
-        Analytics.identifyUser(id: user?.id)
-        let args: [String: ConvexEncodable?] = [
-            "email": user?.primaryEmailAddress?.emailAddress,
-            "name": name.isEmpty ? nil : name,
-            "image": user?.imageUrl,
-        ]
-
-        for attempt in 0..<3 {
-            do {
-                if attempt == 0 {
-                    Log.account.notice("account provision start", telemetry: "Account provision started")
-                }
-                try await convex.mutation("users:upsertFromAuth", with: args)
-                Log.account.notice(
-                    "account provision ok attempt=\(attempt + 1)",
-                    telemetry: "Account provision finished",
-                    data: ["attempt": attempt + 1]
-                )
-                break
-            } catch {
-                lastError = error.localizedDescription
-                if attempt == 2 {
-                    Log.account.warning(
-                        "account provision failed error=\(error.localizedDescription)",
-                        telemetry: "Account provision failed",
-                        data: ["attempt": attempt + 1, "error": error.localizedDescription]
-                    )
-                    return
-                }
-                try? await Task.sleep(nanoseconds: 500_000_000)
-            }
-        }
-        startAccountSubscription()
-    }
-
-    private func startPlansSubscription() {
-        plansSubscription?.cancel()
-        plansSubscription = convex?
-            .subscribe(to: "billing:listPlans", yielding: [AvailablePlan].self)
-            .receive(on: DispatchQueue.main)
-            .sink(
-                receiveCompletion: { [weak self] completion in
-                    if case .failure(let err) = completion {
-                        Log.account.warning(
-                            "plans subscription failed error=\(err.localizedDescription)",
-                            telemetry: "Account plans subscription failed",
-                            data: ["error": err.localizedDescription]
-                        )
-                        self?.lastError = err.localizedDescription
-                    }
-                },
-                receiveValue: { [weak self] plans in
-                    self?.availablePlans = plans
-                }
-            )
-    }
-
-    private func startAccountSubscription() {
-        accountSubscription?.cancel()
-        accountSubscription = convex?
-            .subscribe(to: "account:get", yielding: AccountResponse.self)
-            .receive(on: DispatchQueue.main)
-            .sink(
-                receiveCompletion: { [weak self] completion in
-                    if case .failure(let err) = completion {
-                        Log.account.warning(
-                            "account subscription failed error=\(err.localizedDescription)",
-                            telemetry: "Account subscription failed",
-                            data: ["error": err.localizedDescription]
-                        )
-                        self?.lastError = err.localizedDescription
-                    }
-                },
-                receiveValue: { [weak self] response in
-                    self?.account = response
-                    self?.lastError = nil
-                    Analytics.identifyUser(
-                        id: Clerk.shared.user?.id,
-                        properties: ["tier": response.user.tier.rawValue]
-                    )
-                }
-            )
-    }
-
-    private func clearAccount() {
-        Telemetry.setUser(id: nil)
-        Analytics.resetUser()
-        accountSubscription?.cancel()
-        accountSubscription = nil
-        buyCreditsTask?.cancel()
-        buyCreditsTask = nil
-        account = nil
-        isBuyingCredits = false
-    }
-
-    func signInWithGoogle() async {
-        guard !isMisconfigured else { return }
-        guard !isSigningIn else {
-            lastError = "Sign-in is already in progress."
-            Log.account.notice(
-                "sign in ignored provider=google reason=in_progress",
-                telemetry: "Sign in ignored",
-                data: ["provider": "google", "reason": "in_progress"]
-            )
-            return
-        }
+        components?.queryItems = [URLQueryItem(name: "state", value: state)]
+        guard let url = components?.url else { return }
+        pendingSignInState = state
         isSigningIn = true
         lastError = nil
-        Log.account.notice("sign in requested provider=google", telemetry: "Sign in requested", data: ["provider": "google"])
-        defer { isSigningIn = false }
-        do {
-            _ = try await Clerk.shared.auth.signInWithOAuth(provider: .google)
-        } catch {
-            lastError = error.localizedDescription
-            Log.account.warning(
-                "sign in failed provider=google error=\(error.localizedDescription)",
-                telemetry: "Sign in failed",
-                data: ["provider": "google", "error": error.localizedDescription]
-            )
+        Log.account.notice("sign in requested", telemetry: "Sign in requested")
+        NSWorkspace.shared.open(url)
+    }
+
+    func cancelSignIn() {
+        pendingSignInState = nil
+        isSigningIn = false
+    }
+
+    /// Handles `manymotions://auth?token=…&state=…`. Returns false for URLs that are not auth callbacks.
+    @discardableResult
+    func handleAuthCallback(_ url: URL) -> Bool {
+        guard url.scheme == "manymotions", url.host == "auth" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let token = items.first { $0.name == "token" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let state = items.first { $0.name == "state" }?.value
+        guard let expected = pendingSignInState, state == expected else {
+            lastError = L10n.string("Sign-in link expired. Start sign-in again.")
+            Log.account.warning("auth callback rejected reason=state_mismatch", telemetry: "Auth callback rejected")
+            return true
         }
+        guard let token, !token.isEmpty else {
+            lastError = L10n.string("Sign-in failed. Start sign-in again.")
+            return true
+        }
+        completeSignIn(token: token)
+        return true
+    }
+
+    /// Fallback when the browser could not open the app: the user pastes the code shown on the connect page.
+    func signIn(withCode code: String) {
+        let token = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty else { return }
+        completeSignIn(token: token)
+    }
+
+    private func completeSignIn(token: String) {
+        pendingSignInState = nil
+        isSigningIn = false
+        lastError = nil
+        Task.detached(priority: .utility) {
+            KeychainStore.save(token, account: Self.tokenAccount)
+        }
+        beginSession(token: token)
+        Log.account.notice("sign in completed", telemetry: "Sign in completed")
+    }
+
+    private func beginSession(token: String) {
+        ManyMotionsAPI.setToken(token)
+        authState = .authenticated
+        isLoading = account == nil
+        startAccountPolling()
+        ModelCatalog.shared.refresh()
+    }
+
+    /// Called by the API client when the server rejects the stored token.
+    func handleRejectedToken() {
+        guard authState == .authenticated else { return }
+        Log.account.notice("token rejected; signing out", telemetry: "Token rejected")
+        endSession()
     }
 
     func signOut() async {
-        guard !isMisconfigured else { return }
+        guard !isMisconfigured, authState == .authenticated else { return }
         Log.account.notice("sign out requested", telemetry: "Sign out requested")
         do {
-            try await Clerk.shared.auth.signOut()
+            let _: OkResponse = try await ManyMotionsAPI.post("auth/signout")
         } catch {
+            Log.account.warning("sign out revoke failed error=\(error.localizedDescription)")
+        }
+        endSession()
+    }
+
+    private func endSession() {
+        ManyMotionsAPI.setToken(nil)
+        Task.detached(priority: .utility) {
+            KeychainStore.delete(account: Self.tokenAccount)
+        }
+        clearAccount()
+        authState = .unauthenticated
+        isLoading = false
+        ModelCatalog.shared.refresh()
+    }
+
+    // MARK: - Account polling
+
+    private func startAccountPolling() {
+        accountPollTask?.cancel()
+        accountPollTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                await self?.loadAccount()
+                try? await Task.sleep(for: Self.accountPollInterval)
+            }
+        }
+    }
+
+    /// Refetches the balance now, e.g. after a generation was charged or settled.
+    func refreshAccount() {
+        guard authState == .authenticated, refreshTask == nil else { return }
+        refreshTask = Task { @MainActor [weak self] in
+            await self?.loadAccount()
+            self?.refreshTask = nil
+        }
+    }
+
+    private func loadAccount() async {
+        guard ManyMotionsAPI.currentToken != nil else { return }
+        do {
+            let response: AccountResponse = try await ManyMotionsAPI.get("account")
+            guard authState == .authenticated else { return }
+            account = response
+            lastError = nil
+            isLoading = false
+            Analytics.identifyUser(id: nil, properties: ["tier": response.user.tier.rawValue])
+            if availablePlans.isEmpty {
+                await loadPlans()
+            }
+        } catch {
+            guard authState == .authenticated, !Task.isCancelled else { return }
+            isLoading = false
             lastError = error.localizedDescription
             Log.account.warning(
-                "sign out failed error=\(error.localizedDescription)",
-                telemetry: "Sign out failed",
+                "account fetch failed error=\(error.localizedDescription)",
+                telemetry: "Account fetch failed",
                 data: ["error": error.localizedDescription]
             )
         }
     }
 
+    private func loadPlans() async {
+        do {
+            let plans: [AvailablePlan] = try await ManyMotionsAPI.get("billing/plans")
+            guard authState == .authenticated else { return }
+            availablePlans = plans
+        } catch {
+            Log.account.warning("plans fetch failed error=\(error.localizedDescription)")
+        }
+    }
+
+    private func clearAccount() {
+        Telemetry.setUser(id: nil)
+        Analytics.resetUser()
+        accountPollTask?.cancel()
+        accountPollTask = nil
+        refreshTask?.cancel()
+        refreshTask = nil
+        buyCreditsTask?.cancel()
+        buyCreditsTask = nil
+        account = nil
+        availablePlans = []
+        isBuyingCredits = false
+    }
+
+    // MARK: - Billing
+
     func subscribe(tier: AccountTier) async {
         lastError = nil
-        guard tier.isPaid, let convex else { return }
+        guard tier.isPaid, isSignedIn else { return }
         do {
-            let result: UrlResponse = try await convex.action(
-                "billing:createCheckoutSession",
-                with: ["tier": tier.rawValue]
+            let result: UrlResponse = try await ManyMotionsAPI.post(
+                "billing/checkout",
+                body: ["tier": tier.rawValue]
             )
             openInBrowser(result.url)
         } catch {
@@ -367,7 +349,7 @@ final class AccountService {
     }
 
     func buyCredits(dollars: Int) {
-        guard let convex else { return }
+        guard isSignedIn else { return }
         guard (TopOffLimits.minDollars...TopOffLimits.maxDollars).contains(dollars) else {
             lastError = "Amount must be $\(TopOffLimits.minDollars)–$\(TopOffLimits.maxDollars)."
             return
@@ -381,9 +363,9 @@ final class AccountService {
                 self?.buyCreditsTask = nil
             }
             do {
-                let result: UrlResponse = try await convex.action(
-                    "billing:createTopOffCheckoutSession",
-                    with: ["dollars": Double(dollars)]
+                let result: UrlResponse = try await ManyMotionsAPI.post(
+                    "billing/topoff",
+                    body: ["dollars": dollars]
                 )
                 self?.openInBrowser(result.url)
             } catch {
@@ -400,31 +382,24 @@ final class AccountService {
         appVersion: String,
         osVersion: String
     ) async throws {
-        guard let convex else {
-            throw NSError(
-                domain: "Palmier.Feedback",
-                code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "Backend not configured."]
+        let _: OkResponse = try await ManyMotionsAPI.post(
+            "feedback",
+            body: FeedbackRequest(
+                message: message,
+                mayContact: mayContact,
+                appVersion: appVersion,
+                osVersion: osVersion,
+                email: email,
+                screenshotPngBase64: screenshotPngBase64
             )
-        }
-        var args: [String: ConvexEncodable?] = [
-            "message": message,
-            "mayContact": mayContact,
-            "appVersion": appVersion,
-            "osVersion": osVersion,
-        ]
-        if let email { args["email"] = email }
-        if let screenshotPngBase64 { args["screenshotPngBase64"] = screenshotPngBase64 }
-        let _: OkResponse = try await convex.action("feedback:send", with: args)
+        )
     }
 
     func manageSubscription() async {
         lastError = nil
-        guard let convex else { return }
+        guard isSignedIn else { return }
         do {
-            let result: UrlResponse = try await convex.action(
-                "billing:createPortalSession"
-            )
+            let result: UrlResponse = try await ManyMotionsAPI.post("billing/portal")
             openInBrowser(result.url)
         } catch {
             lastError = error.localizedDescription
@@ -442,6 +417,31 @@ final class AccountService {
         }
         NSWorkspace.shared.open(url, configuration: .init(), completionHandler: nil)
     }
+
+    // MARK: - Helpers
+
+    @concurrent
+    nonisolated private static func loadStoredToken() async -> String? {
+        KeychainStore.load(account: tokenAccount)
+    }
+
+    private static func makeState() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        for index in bytes.indices { bytes[index] = UInt8.random(in: .min ... .max) }
+        return Data(bytes).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+private struct FeedbackRequest: Encodable, Sendable {
+    let message: String
+    let mayContact: Bool
+    let appVersion: String
+    let osVersion: String
+    let email: String?
+    let screenshotPngBase64: String?
 }
 
 // MARK: - Display helpers

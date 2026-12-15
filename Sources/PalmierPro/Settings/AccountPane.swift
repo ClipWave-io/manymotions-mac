@@ -247,11 +247,14 @@ struct AccountPane: View {
             .foregroundStyle(AppTheme.Text.tertiaryColor)
             .fixedSize(horizontal: false, vertical: true)
 
-        Button(account.isSigningIn ? L10n.string("Opening Google…") : L10n.string("Sign in with Google")) {
-            Task { await account.signInWithGoogle() }
+        Button(L10n.string("Sign in")) {
+            account.signIn()
         }
         .buttonStyle(.capsule(.secondary, size: .regular))
-        .disabled(account.isSigningIn)
         .padding(.top, AppTheme.Spacing.xs)
+
+        if account.isSigningIn {
+            SignInCodeField(account: account)
+        }
     }
 }

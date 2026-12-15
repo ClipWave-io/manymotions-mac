@@ -25,9 +25,9 @@ enum CloudTranscription {
         defer { try? FileManager.default.removeItem(at: tempAudioURL) }
 
         let durationSeconds = try await transcriptionDuration(for: tempAudioURL, sourceRange: range)
-        let storageId = try await BackendStorage.uploadStaged(fileURL: tempAudioURL, contentType: "audio/wav")
+        let uploaded = try await BackendStorage.upload(fileURL: tempAudioURL, contentType: "audio/wav")
         let submitted = try await TranscriptionBackend.submit(
-            storageId: storageId,
+            fileURL: uploaded.url,
             durationSeconds: durationSeconds,
             language: language,
             projectId: projectId

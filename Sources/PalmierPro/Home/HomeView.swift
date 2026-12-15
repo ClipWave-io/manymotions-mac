@@ -95,13 +95,13 @@ private struct HomeSidebar: View {
             VStack(alignment: .leading, spacing: 2) {
                 if !account.isSignedIn && !account.isMisconfigured {
                     SidebarRowButton(
-                        label: account.isSigningIn
-                            ? L10n.string("Opening Google…")
-                            : L10n.string("Sign in with Google"),
+                        label: L10n.string("Sign in"),
                         systemImage: "person.crop.circle",
-                        action: { Task { await account.signInWithGoogle() } }
+                        action: { account.signIn() }
                     )
-                    .disabled(account.isSigningIn)
+                    if account.isSigningIn {
+                        SignInCodeField(account: account)
+                    }
                 }
                 SidebarRowButton(
                     label: L10n.string("New Project"),

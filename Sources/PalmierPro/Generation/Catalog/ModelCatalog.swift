@@ -1,6 +1,4 @@
 import Foundation
-import Combine
-@preconcurrency import ConvexMobile
 
 enum ModelKind: Sendable {
     case video(VideoModelConfig)
@@ -50,58 +48,58 @@ final class ModelCatalog {
     private(set) var isLoaded: Bool = false
     private(set) var lastError: String?
 
-    @ObservationIgnored private var subscription: AnyCancellable?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var didConfigure = false
-    @ObservationIgnored private var retryTask: Task<Void, Never>?
-    @ObservationIgnored private var failureCount = 0
 
     private init() {}
 
+    /// Loads the catalogue on launch and refreshes it every 10 minutes for the app's lifetime.
     func configure() {
         guard !didConfigure else { return }
         didConfigure = true
-        startSubscription()
-    }
-
-    private func startSubscription() {
-        guard let client = AccountService.shared.convex else { return }
-
-        subscription = client
-            .subscribe(
-                to: "models:list",
-                with: ["catalogVersion": Self.supportedCatalogVersion],
-                yielding: [CatalogEntry].self
-            )
-            .receive(on: DispatchQueue.main)
-            .sink(
-                receiveCompletion: { [weak self] completion in
-                    if case .failure(let err) = completion {
-                        self?.handleFailure(err)
+        refreshTask = Task { @MainActor [weak self] in
+            var failureCount = 0
+            while !Task.isCancelled {
+                guard let self else { return }
+                let delay: Duration
+                do {
+                    self.apply(try await Self.fetch())
+                    failureCount = 0
+                    delay = .seconds(600)
+                } catch {
+                    failureCount += 1
+                    self.lastError = error.localizedDescription
+                    if failureCount == 1 {
+                        Log.generation.error("ModelCatalog fetch failed: \(error.localizedDescription)")
+                    } else {
+                        Log.generation.warning("ModelCatalog fetch failed (attempt \(failureCount)): \(error.localizedDescription)")
                     }
-                },
-                receiveValue: { [weak self] entries in
-                    self?.failureCount = 0
-                    self?.apply(entries)
+                    delay = .seconds(min(pow(2.0, Double(failureCount - 1)), 60))
                 }
-            )
+                try? await Task.sleep(for: delay)
+            }
+        }
     }
 
-    private func handleFailure(_ err: ClientError) {
-        failureCount += 1
-        lastError = err.localizedDescription
-        // First failure goes to Sentry; retries only log locally.
-        if failureCount == 1 {
-            Log.generation.error("ModelCatalog subscription failed: \(err.localizedDescription)")
-        } else {
-            Log.generation.warning("ModelCatalog subscription failed (attempt \(self.failureCount)): \(err.localizedDescription)")
+    /// Refetches now, e.g. after sign-in changes which models the server returns.
+    func refresh() {
+        Task { @MainActor [weak self] in
+            do {
+                let entries = try await Self.fetch()
+                self?.apply(entries)
+            } catch {
+                self?.lastError = error.localizedDescription
+                Log.generation.warning("ModelCatalog refresh failed: \(error.localizedDescription)")
+            }
         }
-        let delay = min(pow(2.0, Double(failureCount - 1)), 60)
-        retryTask?.cancel()
-        retryTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled else { return }
-            self?.startSubscription()
-        }
+    }
+
+    private static func fetch() async throws -> [CatalogEntry] {
+        try await ManyMotionsAPI.get(
+            "models",
+            query: [URLQueryItem(name: "catalogVersion", value: String(Int(supportedCatalogVersion)))],
+            authenticated: ManyMotionsAPI.currentToken != nil
+        )
     }
 
     private func apply(_ entries: [CatalogEntry]) {

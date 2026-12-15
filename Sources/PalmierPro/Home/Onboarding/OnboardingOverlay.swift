@@ -4,7 +4,6 @@ struct OnboardingOverlay: View {
     @Bindable var onboarding: OnboardingStore
 
     @Bindable private var account = AccountService.shared
-    @State private var signInFailed = false
 
     var body: some View {
         ZStack {
@@ -80,8 +79,7 @@ struct OnboardingOverlay: View {
         case .account:
             OnboardingAccountStep(
                 account: account,
-                sampleState: onboarding.sampleState,
-                signInFailed: signInFailed
+                sampleState: onboarding.sampleState
             )
         }
     }
@@ -100,11 +98,7 @@ struct OnboardingOverlay: View {
             case .profile:
                 primaryButton(L10n.string("Continue"), action: onboarding.submitSurvey)
             case .account:
-                secondaryButton(
-                    L10n.string("Skip"),
-                    action: onboarding.skip,
-                    disabled: account.isSigningIn
-                )
+                secondaryButton(L10n.string("Skip"), action: onboarding.skip)
                 accountAction
             }
         }
@@ -127,10 +121,7 @@ struct OnboardingOverlay: View {
                 action: onboarding.openSampleProject
             )
         } else {
-            primaryButton(
-                account.isSigningIn ? L10n.string("Opening Google…") : L10n.string("Sign in with Google"),
-                action: signIn
-            )
+            primaryButton(L10n.string("Sign in"), action: account.signIn)
         }
     }
 
@@ -141,29 +132,17 @@ struct OnboardingOverlay: View {
             .disabled(isBusy)
     }
 
-    private func secondaryButton(
-        _ label: String,
-        action: @escaping () -> Void,
-        disabled: Bool? = nil
-    ) -> some View {
+    private func secondaryButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(label, action: action)
             .buttonStyle(.capsule(
                 .secondary,
                 size: .regular,
                 fill: AnyShapeStyle(AppTheme.Onboarding.secondaryButtonFill)
             ))
-            .disabled(disabled ?? isBusy)
+            .disabled(isBusy)
     }
 
     private var isBusy: Bool {
-        account.isSigningIn || onboarding.sampleState == .loading
-    }
-
-    private func signIn() {
-        Task {
-            signInFailed = false
-            await account.signInWithGoogle()
-            signInFailed = !account.isSignedIn && account.lastError != nil
-        }
+        onboarding.sampleState == .loading
     }
 }

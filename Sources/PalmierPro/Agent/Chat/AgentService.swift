@@ -47,8 +47,7 @@ final class AgentService {
         AgentRouting.route(
             model: model,
             credentials: credentials,
-            hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
-            hasPaidPlan: AccountService.shared.isPaid
+            hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits
         )
     }
 
@@ -56,12 +55,13 @@ final class AgentService {
         route != .unavailable
     }
 
-    var availableModels: [AgentModel] { AgentModel.allCases }
+    /// Hosted Claude models plus any model whose provider key the user added.
+    var availableModels: [AgentModel] {
+        AgentModel.allCases.filter { $0.isHosted || !credentials[$0.provider].isEmpty }
+    }
 
     func canSelectModel(_ candidate: AgentModel) -> Bool {
-        !candidate.requiresPaidHostedPlan
-            || AccountService.shared.isPaid
-            || !credentials[candidate.provider].isEmpty
+        candidate.isHosted || !credentials[candidate.provider].isEmpty
     }
 
     var activeBYOKProvider: AgentProvider? {
@@ -89,8 +89,7 @@ final class AgentService {
         switch AgentRouting.route(
             model: settings.model,
             credentials: credentials,
-            hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits,
-            hasPaidPlan: AccountService.shared.isPaid
+            hasHostedCredits: AccountService.shared.isSignedIn && AccountService.shared.hasCredits
         ) {
         case .direct:
             return BYOKClient(
@@ -98,7 +97,7 @@ final class AgentService {
                 settings: settings
             )
         case .hosted:
-            return PalmierClient(settings: settings)
+            return ManyMotionsClient(settings: settings)
         case .unavailable:
             return nil
         }

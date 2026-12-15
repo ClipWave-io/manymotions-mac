@@ -1,58 +1,57 @@
 import Foundation
-@preconcurrency import ConvexMobile
 
+struct UploadedFile: Sendable {
+    let url: String
+    let expiresAt: Date
+}
+
+/// Presigned uploads (contract §3).
 enum BackendStorage {
-    static func uploadStaged(fileURL: URL, contentType: String) async throws -> String {
-        let ticket = try await uploadTicket()
-        guard let stagingURL = URL(string: ticket.uploadUrl) else {
-            throw BackendError.transport("Invalid staging URL")
-        }
+    static let maxUploadBytes: Int64 = 500 * 1024 * 1024
 
-        var request = URLRequest(url: stagingURL)
-        request.httpMethod = "POST"
-        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+    @concurrent
+    static func upload(fileURL: URL, contentType: String) async throws -> UploadedFile {
+        let size = try fileSize(fileURL)
+        guard size > 0 else { throw ManyMotionsAPIError.transport("Upload file is empty") }
+        guard size <= maxUploadBytes else { throw ManyMotionsAPIError.transport("Upload exceeds 500 MB") }
+
+        let ticket: UploadTicket = try await ManyMotionsAPI.post(
+            "uploads",
+            body: UploadRequest(contentType: contentType, filename: fileURL.lastPathComponent, size: size)
+        )
+        guard let uploadURL = URL(string: ticket.uploadUrl) else {
+            throw ManyMotionsAPIError.transport("Invalid upload URL")
+        }
+        var request = URLRequest(url: uploadURL)
+        request.httpMethod = ticket.method ?? "PUT"
+        for (field, value) in ticket.headers ?? [:] {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
         let (data, response) = try await URLSession.shared.upload(for: request, fromFile: fileURL)
-        try assertHTTPOK(respData: data, response: response)
-        return try JSONDecoder().decode(StagingUploadResponse.self, from: data).storageId
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let detail = String(data: data.prefix(300), encoding: .utf8) ?? ""
+            throw ManyMotionsAPIError.transport("Upload failed (HTTP \(status)) \(detail)")
+        }
+        return UploadedFile(url: ticket.fileUrl, expiresAt: Date(timeIntervalSince1970: ticket.expiresAt / 1_000))
     }
 
-    @MainActor
-    private static func uploadTicket() async throws -> StagingTicket {
-        guard let convex = AccountService.shared.convex else {
-            throw BackendError.notConfigured
-        }
-        return try await convex.mutation("uploads:generateUploadTicket")
-    }
-
-    private static func assertHTTPOK(respData: Data, response: URLResponse) throws {
-        guard let http = response as? HTTPURLResponse else {
-            throw BackendError.transport("Non-HTTP response")
-        }
-        if (200..<300).contains(http.statusCode) { return }
-        let detail = String(data: respData, encoding: .utf8) ?? ""
-        if let parsed = try? JSONDecoder().decode(BackendErrorEnvelope.self, from: respData) {
-            throw BackendError.api(
-                status: http.statusCode,
-                code: parsed.error.code,
-                message: parsed.error.message
-            )
-        }
-        throw BackendError.transport("HTTP \(http.statusCode): \(detail)")
+    private static func fileSize(_ url: URL) throws -> Int64 {
+        let values = try url.resourceValues(forKeys: [.fileSizeKey])
+        return Int64(values.fileSize ?? 0)
     }
 }
 
-private struct StagingTicket: Decodable, Sendable {
+private struct UploadRequest: Encodable, Sendable {
+    let contentType: String
+    let filename: String
+    let size: Int64
+}
+
+private struct UploadTicket: Decodable, Sendable {
     let uploadUrl: String
-}
-
-private struct StagingUploadResponse: Decodable, Sendable {
-    let storageId: String
-}
-
-private struct BackendErrorEnvelope: Decodable, Sendable {
-    struct Inner: Decodable, Sendable {
-        let code: String
-        let message: String
-    }
-    let error: Inner
+    let method: String?
+    let headers: [String: String]?
+    let fileUrl: String
+    let expiresAt: Double
 }

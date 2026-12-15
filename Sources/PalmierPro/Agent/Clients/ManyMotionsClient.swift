@@ -1,7 +1,7 @@
 import Foundation
-import ClerkKit
 
-struct PalmierClient: AgentClient {
+/// Hosted agent: Anthropic Messages requests proxied by the ManyMotions server (contract §6).
+struct ManyMotionsClient: AgentClient {
     let settings: AgentRunSettings
 
     func stream(
@@ -28,21 +28,14 @@ struct PalmierClient: AgentClient {
         context: AgentRequestContext,
         continuation: AsyncThrowingStream<AgentStreamEvent, Error>.Continuation
     ) async throws {
-        guard let baseURL = BackendConfig.convexHttpURL else {
-            throw AgentServiceError.upstream("Backend not configured")
-        }
-        let endpoint = baseURL.appendingPathComponent("v1/agent/stream")
-
-        guard let session = await Clerk.shared.session, session.status == .active else {
+        var request: URLRequest
+        do {
+            request = try ManyMotionsAPI.makeRequest("agent/stream", method: "POST", authenticated: true)
+        } catch ManyMotionsAPIError.signedOut {
             throw AgentServiceError.unauthenticated
+        } catch {
+            throw AgentServiceError.upstream(error.localizedDescription)
         }
-        guard let jwt = try await session.getToken(), !jwt.isEmpty else {
-            throw AgentServiceError.unauthenticated
-        }
-
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.setValue("text/event-stream", forHTTPHeaderField: "accept")
         context.apply(to: &request, telemetryEnabled: Analytics.isEnabled)
@@ -54,7 +47,8 @@ struct PalmierClient: AgentClient {
         let bytes = try await AgentHTTP.bytes(for: request) { status, body in
             AgentServiceError.from(status: status, body: body)
         }
-        try await settings.model.provider.parseSSE(bytes: bytes, continuation: continuation)
+        defer { Task { @MainActor in AccountService.shared.refreshAccount() } }
+        try await AnthropicSSE.parse(bytes: bytes, continuation: continuation)
     }
 }
 

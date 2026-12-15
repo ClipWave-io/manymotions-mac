@@ -33,13 +33,13 @@ final class SampleProjectService {
         }
     }
 
-    private var baseURL: URL? { BackendConfig.convexHttpURL }
+    private var baseURL: URL? { ManyMotionsAPI.baseURL }
 
     // MARK: - Listing
 
     func fetchSamples() async throws -> [Summary] {
         guard let base = baseURL else { throw SampleError.notConfigured }
-        let (data, response) = try await URLSession.shared.data(from: base.appendingPathComponent("v1/samples"))
+        let (data, response) = try await URLSession.shared.data(from: base.appendingPathComponent("samples"))
         try Self.throwIfHTTPError(response)
         return try JSONDecoder().decode([Summary].self, from: data)
     }
@@ -53,7 +53,7 @@ final class SampleProjectService {
         guard let base = baseURL else { throw SampleError.notConfigured }
 
         var components = URLComponents(
-            url: base.appendingPathComponent("v1/samples/resolve"),
+            url: base.appendingPathComponent("samples/resolve"),
             resolvingAgainstBaseURL: false
         )
         components?.queryItems = [URLQueryItem(name: "slug", value: slug)]

@@ -8,18 +8,19 @@ struct AgentProviderTests {
         #expect(AgentModel.allCases.map { [$0.rawValue, $0.displayName] } == [
             ["claude-sonnet-5", "Sonnet 5"],
             ["claude-opus-5", "Opus 5"],
+            ["claude-haiku-5-5", "Haiku 5.5"],
             ["claude-fable-5", "Fable 5"],
             ["gpt-5.6-luna", "GPT-5.6 Luna"],
             ["gpt-5.6-terra", "GPT-5.6 Terra"],
             ["gpt-5.6-sol", "GPT-5.6 Sol"],
         ])
         #expect(AgentModel.allCases.allSatisfy { $0.maxOutputTokens == 64_000 })
-        #expect(AgentModel.defaultModel == .terra)
+        #expect(AgentModel.defaultModel == .sonnet5)
         #expect(AgentModel.persisted("claude-opus-4-8") == .opus5)
         #expect(AgentModel.allCases.map(\.provider) == [
-            .anthropic, .anthropic, .anthropic, .openAI, .openAI, .openAI,
+            .anthropic, .anthropic, .anthropic, .anthropic, .openAI, .openAI, .openAI,
         ])
-        #expect(AgentModel.allCases.filter(\.requiresPaidHostedPlan) == [.fable5, .sol])
+        #expect(AgentModel.allCases.filter(\.isHosted) == [.sonnet5, .opus5, .haiku55])
         let anthropicEfforts: [AgentReasoningEffort] = [.low, .medium, .high, .xHigh, .max]
         let openAIEfforts = AgentReasoningEffort.allCases
         #expect(AgentModel.allCases.filter { $0.provider == .anthropic }
@@ -33,9 +34,11 @@ struct AgentProviderTests {
         #expect(route(.sonnet5, key: .openAI) == .unavailable)
         #expect(route(.luna, key: .anthropic) == .unavailable)
         #expect(route(.fable5, key: .anthropic, hasCredits: true) == .direct)
-        #expect(route(.terra, hasCredits: true) == .hosted)
+        #expect(route(.sonnet5, hasCredits: true) == .hosted)
+        #expect(route(.sonnet5) == .unavailable)
         #expect(route(.fable5, hasCredits: true) == .unavailable)
-        #expect(route(.sol, hasCredits: true, isPaid: true) == .hosted)
+        #expect(route(.terra, hasCredits: true) == .unavailable)
+        #expect(route(.terra, key: .openAI) == .direct)
     }
 
     @Test func anthropicReasoningUsesMediumDefaultAndExplicitEffort() throws {
@@ -163,12 +166,12 @@ struct AgentProviderTests {
 
     private func route(
         _ model: AgentModel,
-        key: AgentProvider? = nil, hasCredits: Bool = false, isPaid: Bool = false
+        key: AgentProvider? = nil, hasCredits: Bool = false
     ) -> AgentRoute {
         AgentRouting.route(
             model: model,
             credentials: AgentCredentialSnapshot(key.map { [$0: "key"] } ?? [:]),
-            hasHostedCredits: hasCredits, hasPaidPlan: isPaid
+            hasHostedCredits: hasCredits
         )
     }
 

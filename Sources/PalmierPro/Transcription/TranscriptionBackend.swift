@@ -1,42 +1,51 @@
-@preconcurrency import Combine
 import Foundation
-@preconcurrency import ConvexMobile
 
+/// Cloud transcription jobs (contract §7).
 enum TranscriptionBackend {
-    @MainActor
     static func submit(
-        storageId: String,
+        fileURL: String,
         durationSeconds: Double,
         language: String?,
         projectId: String?
     ) async throws -> BackendTranscriptionSubmit {
-        guard let convex = AccountService.shared.convex else {
-            throw BackendError.notConfigured
-        }
-        let args: [String: ConvexEncodable?] = [
-            "storageId": storageId,
-            "durationSeconds": durationSeconds,
-            "model": "cloud",
-            "languageMode": language == nil ? "auto" : "specific",
-            "language": language,
-            "projectId": projectId,
-        ]
-        return try await convex.action("transcriptions:submit", with: args)
-    }
-
-    @MainActor
-    static func subscribe(jobId: String) -> AnyPublisher<BackendTranscriptionJob?, ClientError>? {
-        guard let convex = AccountService.shared.convex else { return nil }
-        return convex.subscribe(
-            to: "transcriptions:byId",
-            with: ["id": jobId],
-            yielding: BackendTranscriptionJob?.self
+        try await ManyMotionsAPI.post(
+            "transcriptions",
+            body: BackendTranscriptionRequest(
+                fileUrl: fileURL,
+                durationSeconds: durationSeconds,
+                languageMode: language == nil ? "auto" : "specific",
+                language: language,
+                projectId: projectId
+            )
         )
     }
 
-    static func result(jobId: String) async throws -> TranscriptionResult {
-        let response = try await resultRef(jobId: jobId)
-        guard let url = URL(string: response.resultUrl) else {
+    static func job(id: String) async throws -> BackendTranscriptionJob {
+        try await ManyMotionsAPI.get("transcriptions/\(id)")
+    }
+
+    static func waitForResult(jobId: String) async throws -> TranscriptionResult {
+        let clock = ContinuousClock()
+        let started = clock.now
+        while true {
+            try Task.checkCancellation()
+            let job = try await job(id: jobId)
+            switch job.status {
+            case .succeeded:
+                guard let resultUrl = job.resultUrl else {
+                    throw TranscriptionBackendError.failed("Transcription finished without a result")
+                }
+                return try await result(at: resultUrl)
+            case .failed:
+                throw TranscriptionBackendError.failed(job.errorMessage ?? "Transcription failed")
+            case .queued, .running:
+                try await Task.sleep(for: clock.now - started < .seconds(120) ? .seconds(2) : .seconds(5))
+            }
+        }
+    }
+
+    private static func result(at resultUrl: String) async throws -> TranscriptionResult {
+        guard let url = URL(string: resultUrl) else {
             throw TranscriptionBackendError.failed("Invalid transcription result URL")
         }
         let (data, urlResponse) = try await URLSession.shared.data(from: url)
@@ -44,50 +53,6 @@ enum TranscriptionBackend {
             throw TranscriptionBackendError.failed("Could not download transcription result")
         }
         return try JSONDecoder().decode(TranscriptionResult.self, from: data)
-    }
-
-    @MainActor
-    private static func resultRef(jobId: String) async throws -> BackendTranscriptionResultRef {
-        guard let convex = AccountService.shared.convex else {
-            throw BackendError.notConfigured
-        }
-        return try await convex.action(
-            "transcriptions:result",
-            with: ["id": jobId]
-        )
-    }
-
-    @MainActor
-    static func waitForResult(jobId: String) async throws -> TranscriptionResult {
-        guard let publisher = subscribe(jobId: jobId) else {
-            throw BackendError.notConfigured
-        }
-        for await job in jobStream(from: publisher) {
-            guard let job else { continue }
-            switch job.status {
-            case .succeeded:
-                return try await result(jobId: jobId)
-            case .failed:
-                throw TranscriptionBackendError.failed(job.errorMessage ?? "Transcription failed")
-            case .queued, .running:
-                continue
-            }
-        }
-        throw TranscriptionBackendError.failed("Transcription status stream ended")
-    }
-
-    private static func jobStream<Failure: Error>(
-        from publisher: AnyPublisher<BackendTranscriptionJob?, Failure>
-    ) -> AsyncStream<BackendTranscriptionJob?> {
-        AsyncStream<BackendTranscriptionJob?> { continuation in
-            let cancellable = publisher
-                .receive(on: DispatchQueue.main)
-                .sink(
-                    receiveCompletion: { _ in continuation.finish() },
-                    receiveValue: { continuation.yield($0) }
-                )
-            continuation.onTermination = { _ in cancellable.cancel() }
-        }
     }
 }
 
@@ -103,10 +68,15 @@ struct BackendTranscriptionJob: Decodable, Sendable {
     let id: String
     let status: BackendTranscriptionStatus
     let errorMessage: String?
+    let resultUrl: String?
 }
 
-private struct BackendTranscriptionResultRef: Decodable, Sendable {
-    let resultUrl: String
+private struct BackendTranscriptionRequest: Encodable, Sendable {
+    let fileUrl: String
+    let durationSeconds: Double
+    let languageMode: String
+    let language: String?
+    let projectId: String?
 }
 
 enum TranscriptionBackendError: LocalizedError {

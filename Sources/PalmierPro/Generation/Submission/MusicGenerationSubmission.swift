@@ -51,7 +51,7 @@ struct MusicGenerationSubmission {
             videoURL = try await GenerationBackend.uploadReference(
                 fileURL: mp4,
                 contentType: "video/mp4"
-            )
+            ).url
         }
 
         let durationSeconds = max(1, Int(spanSeconds.rounded()))

@@ -1,6 +1,4 @@
 import Foundation
-@preconcurrency import Combine
-@preconcurrency import ConvexMobile
 
 /// Used by replace-clip callbacks so only the
 /// first successful asset of an N-image generation swaps the clip
@@ -17,7 +15,6 @@ final class FirstOnlyFlag {
 @MainActor
 final class GenerationService {
 
-    private static let uploadCacheTTL: TimeInterval = 6 * 24 * 60 * 60
     private var resumedBackendJobIds: Set<String> = []
 
     private struct PreparedReferences {
@@ -390,15 +387,8 @@ final class GenerationService {
         }
     }
 
-    private func backendError(_ error: Error) -> (code: String?, message: String) {
-        struct Payload: Decodable { let code: String?; let message: String? }
-        if case let ClientError.ConvexError(data) = error,
-           let json = data.data(using: .utf8),
-           let payload = try? JSONDecoder().decode(Payload.self, from: json),
-           let message = payload.message {
-            return (payload.code, message)
-        }
-        return (nil, error.localizedDescription)
+    private func backendError(_ error: Error) -> (code: ManyMotionsAPIError.Code?, message: String) {
+        ((error as? ManyMotionsAPIError)?.code, error.localizedDescription)
     }
 
     private func updateGenerationMetadata(
@@ -450,9 +440,9 @@ final class GenerationService {
                             await ImageConverter.removeConvertedFile(convertedURL)
                         }
                         if !requiresConversion, let cacheKey {
-                            await Self.recordUploadCache(asset: cacheKey, url: uploaded)
+                            await Self.recordUploadCache(asset: cacheKey, uploaded: uploaded)
                         }
-                        return (i, uploaded)
+                        return (i, uploaded.url)
                     } catch {
                         if let convertedURL {
                             await ImageConverter.removeConvertedFile(convertedURL)
@@ -468,9 +458,9 @@ final class GenerationService {
     }
 
     @MainActor
-    private static func recordUploadCache(asset: MediaAsset, url: String) {
-        asset.cachedRemoteURL = url
-        asset.cachedRemoteURLExpiresAt = Date().addingTimeInterval(uploadCacheTTL)
+    private static func recordUploadCache(asset: MediaAsset, uploaded: UploadedFile) {
+        asset.cachedRemoteURL = uploaded.url
+        asset.cachedRemoteURLExpiresAt = uploaded.expiresAt
     }
 
     private static func contentType(for url: URL, fallback: ClipType) -> String {
@@ -519,12 +509,11 @@ final class GenerationService {
             jobId = try await submit()
         } catch {
             let (code, message) = backendError(error)
-            let expected: Set<String> = [
-                "insufficient_credits", "subscription_required", "plan_required",
-                "rate_limited", "invalid_params",
+            let expected: Set<ManyMotionsAPIError.Code> = [
+                .unauthenticated, .insufficientCredits, .paidPlanRequired, .rateLimited, .invalidRequest,
             ]
             if let code, expected.contains(code) {
-                Log.generation.warning("submit failed model=\(genInput.model) code=\(code) error=\(message)")
+                Log.generation.warning("submit failed model=\(genInput.model) code=\(code.rawValue) error=\(message)")
             } else {
                 Log.generation.error("submit failed model=\(genInput.model) error=\(message)")
             }
@@ -541,6 +530,7 @@ final class GenerationService {
             }
         }
         editor.onProjectCheckpointRequired?()
+        AccountService.shared.refreshAccount()
 
         await monitorBackendJob(
             backendJobId: jobId,
@@ -560,10 +550,10 @@ final class GenerationService {
         onComplete: (@MainActor (MediaAsset) -> Void)?,
         onFailure: (@MainActor () -> Void)?
     ) async {
-        guard let publisher = GenerationBackend.subscribe(jobId: backendJobId) else {
+        guard ManyMotionsAPI.currentToken != nil else {
             if failIfUnavailable {
                 for placeholder in placeholders {
-                    updateGenerationMetadata(placeholder, editor: editor, status: .failed("Backend not configured"))
+                    updateGenerationMetadata(placeholder, editor: editor, status: .failed("Sign in to ManyMotions to continue."))
                 }
                 editor.onProjectCheckpointRequired?()
                 onFailure?()
@@ -571,8 +561,29 @@ final class GenerationService {
             return
         }
 
-        for await jobOpt in backendJobStream(from: publisher) {
-            guard let job = jobOpt else { continue }
+        let clock = ContinuousClock()
+        let started = clock.now
+        while !Task.isCancelled {
+            let job: BackendGenerationJob
+            do {
+                job = try await GenerationBackend.job(id: backendJobId)
+            } catch let error as ManyMotionsAPIError where error.code == .notFound {
+                Log.generation.error("job \(backendJobId) not found")
+                for placeholder in placeholders {
+                    updateGenerationMetadata(placeholder, editor: editor, status: .failed("Generation not found"))
+                }
+                editor.onProjectCheckpointRequired?()
+                onFailure?()
+                return
+            } catch let error as ManyMotionsAPIError where error.code == .unauthenticated {
+                // Signed out: leave the placeholders recovering so the next open resumes them.
+                Log.generation.notice("job \(backendJobId) polling stopped: signed out")
+                return
+            } catch {
+                Log.generation.warning("job \(backendJobId) poll failed: \(error.localizedDescription)")
+                guard await Self.sleepBeforeNextPoll(elapsed: clock.now - started) else { return }
+                continue
+            }
             if await applyBackendJobUpdate(
                 job: job,
                 backendJobId: backendJobId,
@@ -581,33 +592,21 @@ final class GenerationService {
                 onComplete: onComplete,
                 onFailure: onFailure
             ) {
+                AccountService.shared.refreshAccount()
                 return
             }
+            guard await Self.sleepBeforeNextPoll(elapsed: clock.now - started) else { return }
         }
-
-        // Stream ended without a terminal update: finish from persisted URLs, else retry on reopen.
-        let persisted = placeholders.compactMap(\.generationInput?.resultURLs).first ?? []
-        guard !persisted.isEmpty else { return }
-        await finalizeSuccess(
-            urlStrings: persisted,
-            placeholders: placeholders,
-            editor: editor,
-            onComplete: onComplete,
-            onFailure: onFailure
-        )
     }
 
-    private func backendJobStream<Failure: Error>(
-        from publisher: AnyPublisher<BackendGenerationJob?, Failure>
-    ) -> AsyncStream<BackendGenerationJob?> {
-        AsyncStream<BackendGenerationJob?> { continuation in
-            let cancellable = publisher
-                .receive(on: DispatchQueue.main)
-                .sink(
-                    receiveCompletion: { _ in continuation.finish() },
-                    receiveValue: { value in continuation.yield(value) },
-                )
-            continuation.onTermination = { _ in cancellable.cancel() }
+    /// Polls every 2 s, backing off to 5 s once a job has run for 2 minutes. Returns false on cancellation.
+    private static func sleepBeforeNextPoll(elapsed: Duration) async -> Bool {
+        let interval: Duration = elapsed < .seconds(120) ? .seconds(2) : .seconds(5)
+        do {
+            try await Task.sleep(for: interval)
+            return true
+        } catch {
+            return false
         }
     }
 

@@ -126,7 +126,7 @@ extension GenerationView {
     var submitButton: some View {
         Button {
             if aiAllowed { submitGeneration() }
-            else if !account.isMisconfigured { Task { await account.signInWithGoogle() } }
+            else if !account.isMisconfigured { account.signIn() }
         } label: {
             Image(systemName: aiAllowed ? "arrow.up" : "person.crop.circle")
                 .font(.system(size: AppTheme.FontSize.sm, weight: .bold))
@@ -139,13 +139,13 @@ extension GenerationView {
         .accessibilityLabel(aiAllowed
             ? (selectedType == .upscale ? L10n.string("Upscale") : L10n.string("Generate"))
             : L10n.string("Sign in"))
-        .disabled(aiAllowed ? !canSubmit : account.isMisconfigured || account.isSigningIn)
-        .opacity((aiAllowed ? canSubmit : !account.isMisconfigured && !account.isSigningIn) ? AppTheme.Opacity.opaque : AppTheme.Opacity.strong)
+        .disabled(aiAllowed ? !canSubmit : account.isMisconfigured)
+        .opacity((aiAllowed ? canSubmit : !account.isMisconfigured) ? AppTheme.Opacity.opaque : AppTheme.Opacity.strong)
         .help(aiAllowed
             ? (selectedType == .upscale ? L10n.string("Upscale source media") : String())
             : (account.isMisconfigured
                 ? L10n.string("AI is unavailable")
-                : account.isSigningIn ? L10n.string("Opening Google") : L10n.string("Sign in to generate")))
+                : L10n.string("Sign in to generate")))
     }
 
     // MARK: - Actions

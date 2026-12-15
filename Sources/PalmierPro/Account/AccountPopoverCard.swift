@@ -205,14 +205,10 @@ struct AccountPopoverCard: View {
                     dismiss()
                 }
             } else {
-                footerButton(
-                    label: account.isSigningIn ? L10n.string("Opening Google…") : L10n.string("Sign in"),
-                    systemImage: "person.crop.circle"
-                ) {
-                    Task { await account.signInWithGoogle() }
+                footerButton(label: L10n.string("Sign in"), systemImage: "person.crop.circle") {
+                    account.signIn()
                     dismiss()
                 }
-                .disabled(account.isSigningIn)
             }
         }
     }
