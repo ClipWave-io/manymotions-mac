@@ -1,0 +1,108 @@
+# ManyMotions for Mac: backend contract
+
+This app is a GPLv3 fork of Palmier Pro (upstream: github.com/palmier-io/palmier-pro).
+Palmier's cloud (Clerk + Convex) is replaced by the ManyMotions server (repo `video-ugc-ai`, Next.js).
+This file is the single source of truth for that contract. Both sides follow it exactly.
+
+Base URL: `https://manymotions.com/api/mac/v1` (Info.plist key `ManyMotionsAPIBaseURL`; dev builds may point to `https://dev.manymotions.com/api/mac/v1` or `http://localhost:3000/api/mac/v1`).
+
+Auth: every call except `/samples*` sends `Authorization: Bearer <token>`. The token is a normal ManyMotions API key (`cw_live_…`, table `api_keys`, named "ManyMotions for Mac") minted by the connect flow. The app stores it in the Keychain.
+
+Errors: non-2xx with JSON `{"error":{"code":"<code>","message":"<human text>"}}`.
+Codes the app reacts to: `unauthenticated` (401 → show sign-in), `insufficient_credits` (402 → out-of-credits UI), `paid_plan_required` (403), `not_found` (404), `invalid_request` (400), `rate_limited` (429), `internal` (500).
+
+## 1. Sign-in (browser hand-off)
+
+1. App generates a random `state` (32+ url-safe chars) and opens
+   `https://manymotions.com/mac/connect?state=<state>`.
+2. The page requires a logged-in ManyMotions session (normal web login, Google included; redirect back after login).
+   It shows "Connect ManyMotions for Mac to <email>?" with a Connect button (POST, same-origin, CSRF-safe).
+3. On Connect the server mints an API key (name "ManyMotions for Mac", all scopes the endpoints below need) and redirects the browser to
+   `manymotions://auth?token=<cw_live_…>&state=<state>`.
+   The page also shows a fallback: "If the app didn't open, copy this code" with the token, and the app has a "Paste code" field.
+4. App checks `state`, stores the token, calls `GET /account`.
+Sign out: `POST /auth/signout` revokes that key (best effort), app deletes it from the Keychain.
+
+## 2. Account and billing
+
+`GET /account` →
+```json
+{"user":{"email":"a@b.c","name":"Ann","image":"https://…|null","tier":"none|pro|max",
+  "currentPeriodEnd":1765000000000,"cancelAtPeriodEnd":false,
+  "spentCreditsThisPeriod":0,"purchasedCredits":12345},
+ "plan":{"tier":"pro","monthlyPriceUsd":29,"monthlyBudgetCredits":0}}
+```
+- `purchasedCredits` = the user's current spendable ManyMotions credit balance; `spentCreditsThisPeriod` = 0 and `plan.monthlyBudgetCredits` = 0, so the app's `remaining = budget + purchased − spent` equals the real balance.
+- `tier`: `pro` when the user has an active paid ManyMotions subscription (any plan), `max` for the top plan (Agency or equivalent), else `none`. `plan` is null when tier is `none`.
+- `currentPeriodEnd` in ms since epoch, null when no subscription.
+
+`GET /billing/plans` → `[{"tier":"pro","monthlyPriceUsd":29,"discountedMonthlyPriceUsd":null,"monthlyBudgetCredits":3000}, …]` (from the real ManyMotions plans; `monthlyBudgetCredits` = credits granted per month by that plan).
+
+`POST /billing/checkout {"tier":"pro"}` → `{"url":"https://manymotions.com/…"}` (page where the user subscribes to that plan).
+`POST /billing/topoff {"dollars":20}` → `{"url":"https://manymotions.com/…"}` (credit top-up page; $5–$1000).
+`POST /billing/portal` → `{"url":"https://manymotions.com/…"}` (manage subscription / billing).
+The app opens these URLs in the default browser (host allowlist: manymotions.com, www.manymotions.com, dev.manymotions.com, checkout.stripe.com, billing.stripe.com, whop.com).
+
+`POST /feedback {"message","mayContact","appVersion","osVersion","email"?,"screenshotPngBase64"?}` → `{"ok":true}` (stored where website feedback goes; screenshot max 5 MB).
+
+## 3. Uploads
+
+`POST /uploads {"contentType":"video/mp4","filename":"clip.mp4","size":12345}` →
+`{"uploadUrl":"https://…presigned…","method":"PUT","headers":{"Content-Type":"video/mp4"},"fileUrl":"https://…public-or-long-lived GET url…","expiresAt":1765000000000}`
+App PUTs the raw bytes to `uploadUrl` with exactly `headers`, then uses `fileUrl` as the reference URL in generation params. Max 500 MB. `fileUrl` stays readable at least 7 days (`expiresAt` = when the app must re-upload).
+
+## 4. Model catalogue
+
+`GET /models?catalogVersion=4` → `[CatalogEntry]` using the app's existing `CatalogEntry` JSON shape (see `Sources/PalmierPro/Generation/Catalog/`) built from ManyMotions Media Forge models:
+`id` (= ManyMotions model id the server understands in `/generations`), `kind` (`video|image|audio|upscale`), `displayName`, `providerIconKey`, `providerName`, `description`, `allowedEndpoints`, `responseShape`, `uiCapabilities`, pricing fields in **ManyMotions credits** (`creditsPerSecond`, `audioDiscountRate`, `creditsPerImage`, `qualities`, `audioPricing`, `creditsPerSecondUpscale`, `upscalePricing`), `paidOnly`.
+The app's estimate (`CostEstimator`) must equal what `/generations` charges. Excluded: Higgsfield app-only models.
+
+## 5. Generations
+
+`POST /generations {"model":"<catalog id>","params":{…BackendGenerationParams JSON exactly as the app encodes it…},"projectId":"<uuid>"?}` → `{"jobId":"<id>"}`
+Charges credits up front (402 `insufficient_credits` if not enough), runs the job through Media Forge, refunds on failure.
+`POST /generations/enhance {"sourceJobId"}` → `{"jobId"}` (re-run a `draft:true` video at full quality; may return 400 `invalid_request` if unsupported).
+`GET /generations/<jobId>` →
+`{"_id":"…","status":"queued|running|succeeded|failed","resultUrls":["https://…"],"errorMessage":null,"costCredits":120,"refundedCredits":0,"completedAt":1765000000000}`
+The app polls every 2 s while the job is active (backs off to 5 s after 2 minutes). Server must advance/refresh provider status on GET.
+`GET /generations/activity?projectId=<uuid>` → `[{"id","kind":"generation|failed|refund","model","credits","createdAt"}]` newest first, max 200.
+
+## 6. Agent (built-in chat)
+
+`POST /agent/stream` with headers `Authorization`, `content-type: application/json`, `accept: text/event-stream`, optional `X-MM-Conversation-Id`, `X-MM-Project-Id`.
+Body: an **Anthropic Messages API request** (model, max_tokens, stream:true, system, messages, tools, thinking?, output_config?) exactly as `AnthropicRequestBody.build` makes it.
+Response: an **Anthropic Messages SSE stream** (`message_start`, `content_block_start/delta/stop` with `text_delta` and `input_json_delta` for tool_use, `message_delta` with `stop_reason` + usage, `message_stop`, `error`).
+Server may run the model through any provider (today: Claude via fal OpenRouter chat-completions with translation both ways). Thinking blocks are optional; when the provider gives none the server sends none.
+Models the app offers: `claude-sonnet-5` (default), `claude-opus-5`, `claude-haiku-5`. Billing: provider cost → credits at the ManyMotions agent rate, charged after each turn; 402 before starting if balance < 1 turn minimum.
+Errors before the stream starts use the JSON error envelope; errors mid-stream are an SSE `error` event `{"type":"error","error":{"type":"<code>","message":"…"}}`.
+
+## 7. Cloud transcription
+
+`POST /transcriptions {"fileUrl","durationSeconds","languageMode":"auto|specific","language"?,"projectId"?}` → `{"jobId"}` (charged per minute, price in `GET /models` is not used; server returns 402 if short).
+`GET /transcriptions/<id>` → `{"id","status":"queued|running|succeeded|failed","errorMessage"?,"resultUrl"?}`; `resultUrl` serves the app's `TranscriptionResult` JSON.
+
+## 8. Samples (no auth)
+
+`GET /samples` → `[{"slug","title","posterUrl"}]` (may be empty).
+`GET /samples/resolve?slug=` → same shape as Palmier's `/v1/samples/resolve`.
+
+## 9. Updates
+
+Sparkle feed: `https://manymotions.com/mac/appcast.xml`. DMG: `https://manymotions.com/mac/download` → latest DMG. Source code (GPLv3 obligation): `https://manymotions.com/mac/source` → public repo.
+
+## Client notes
+
+Written by the Mac client (branch `manymotions`). Items marked **server** need a decision or change on the server side.
+
+1. **server — Haiku model id.** `claude-haiku-5` is not an Anthropic model id. The app offers `claude-haiku-5-5` (Haiku 5.5) next to `claude-sonnet-5` (default) and `claude-opus-5`, and sends that id in the `/agent/stream` body. Please accept `claude-haiku-5-5` (or tell us the id to send).
+2. **server — `/models` without a token.** The catalogue is fetched at launch (and every 10 min) before the user may be signed in. The app sends `Authorization` only when it has a key. Please serve `GET /models` without auth too, otherwise the model pickers stay empty until sign-in (the app refetches right after sign-in and sign-out).
+3. **Agent request body.** Hosted turns send exactly `AnthropicRequestBody.build`: it always includes `thinking: {"type":"adaptive","display":"summarized"}` and `output_config: {"effort": "low|medium|high|xhigh|max"}`, plus `max_tokens: 64000`. The server must drop or translate fields its provider does not support. Extra headers sent with every agent request (all optional to read): `X-MM-Conversation-Id`, `X-MM-Trace-Id`, `X-MM-Span-Id`, `X-MM-Input-Message-Id`, `X-MM-Output-Message-Id`, `X-MM-Project-Id`, `X-MM-Agent-Telemetry` (`0`/`1`). The app refreshes `/account` after every agent turn.
+4. **401 anywhere signs the app out.** Any `unauthenticated` response deletes the stored key and shows the sign-in UI, so a 401 must only mean "this key is invalid or revoked".
+5. **Pasted code = the token.** The paste-code fallback stores the pasted string as the API key and calls `GET /account`; there is no `state` check on that path (only on the `manymotions://auth` callback).
+6. **Connect page URL** is derived from the API base URL's origin: `<scheme>://<host>[:port]/mac/connect?state=…` (so a `http://localhost:3000/api/mac/v1` build opens `http://localhost:3000/mac/connect`).
+7. **Generation polling.** `GET /generations/<id>` is polled every 2 s (5 s after 2 min) until `succeeded|failed`. A 404 `not_found` marks the placeholders failed; transport errors and 5xx keep polling; 401 stops polling and the job resumes on the next project open. `/account` is refreshed after submit and after the terminal status.
+8. **Activity** (`/generations/activity`) is polled every 5 s while the Project Activity popover is open.
+9. **Uploads.** `size` is the file size in bytes (integer). The app honours the returned `method` (default `PUT`) and sends exactly the returned `headers`. `expiresAt` is read as ms since epoch and the URL is reused until then.
+10. **Transcriptions.** The app no longer sends Palmier's `"model":"cloud"` field; body is exactly `fileUrl`, `durationSeconds`, `languageMode`, `language` (only when `specific`), `projectId` (when known). Polled like generations; `resultUrl` is fetched without auth.
+11. **Error codes.** Unknown `error.code` values are mapped by HTTP status (401 → unauthenticated, 402 → insufficient_credits, 403 → paid_plan_required, 404 → not_found, 429 → rate_limited, other 4xx → invalid_request, 5xx → internal). The `message` is shown to the user verbatim.
+12. **Billing URL allowlist** in the app: manymotions.com, www.manymotions.com, dev.manymotions.com, checkout.stripe.com, billing.stripe.com, whop.com (https only). Any other host is refused.
