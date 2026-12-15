@@ -20,6 +20,9 @@ enum CaptionSpecBuilder {
         let maxCharacters: Int?
         let gapSettings: CaptionGapSettings
         let animation: TextAnimation?
+        var lines: Int = 1
+        /// Captions start inside this timeline range and end by its upper bound.
+        var frameRange: Range<Int>? = nil
     }
 
     @concurrent
@@ -38,12 +41,11 @@ enum CaptionSpecBuilder {
                 maxCharacters: input.maxCharacters,
                 fits: { text in
                     if Task.isCancelled { return true }
-                    return lineFits(
-                        text,
-                        style: input.style,
-                        canvasWidth: input.canvasWidth,
-                        canvasHeight: input.canvasHeight
-                    )
+                    return CaptionBuilder.balancedLines(text, lines: input.lines)
+                        .split(separator: "\n")
+                        .allSatisfy {
+                            lineFits(String($0), style: input.style, canvasWidth: input.canvasWidth, canvasHeight: input.canvasHeight)
+                        }
                 }
             )
             try Task.checkCancellation()
@@ -51,7 +53,7 @@ enum CaptionSpecBuilder {
 
             let cased = phrases.map {
                 CaptionBuilder.Phrase(
-                    text: input.textCase.apply($0.text),
+                    text: CaptionBuilder.balancedLines(input.textCase.apply($0.text), lines: input.lines),
                     start: $0.start,
                     end: $0.end,
                     words: $0.words
@@ -78,12 +80,23 @@ enum CaptionSpecBuilder {
             ))
             try Task.checkCancellation()
         }
-        return adjustedCaptionTiming(
+        let adjusted = adjustedCaptionTiming(
             in: specs,
             settings: input.gapSettings,
             fps: input.fps,
-            timelineEndFrame: input.timelineEndFrame
+            timelineEndFrame: input.frameRange?.upperBound ?? input.timelineEndFrame
         )
+        guard let range = input.frameRange else { return adjusted }
+        return adjusted.compactMap { spec in
+            guard range.contains(spec.startFrame) else { return nil }
+            var clamped = spec
+            clamped.durationFrames = min(spec.durationFrames, range.upperBound - spec.startFrame)
+            clamped.words = spec.words?.compactMap { word in
+                guard word.startFrame < clamped.durationFrames else { return nil }
+                return WordTiming(text: word.text, startFrame: word.startFrame, endFrame: min(word.endFrame, clamped.durationFrames))
+            }
+            return clamped
+        }
     }
 
     /// Specs for imported subtitle cues. Honors the file's timing: overlaps are resolved but gaps are never closed.

@@ -150,6 +150,36 @@ enum CaptionBuilder {
         return phrases
     }
 
+    /// Breaks a caption into at most `lines` lines with the longest line as short as possible.
+    static func balancedLines(_ text: String, lines: Int) -> String {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        let count = min(max(1, lines), words.count)
+        guard count > 1 else { return words.joined(separator: " ") }
+        let lengths = words.map(\.count)
+        func width(_ from: Int, _ to: Int) -> Int { lengths[from..<to].reduce(0, +) + (to - from - 1) }
+        // best[k][i]: smallest longest line splitting words[i...] into k lines.
+        var best = Array(repeating: Array(repeating: Int.max, count: words.count + 1), count: count + 1)
+        var next = Array(repeating: Array(repeating: words.count, count: words.count + 1), count: count + 1)
+        for i in 0..<words.count { best[1][i] = width(i, words.count) }
+        for k in 2...count {
+            for i in 0..<words.count where words.count - i >= k {
+                for j in (i + 1)...(words.count - k + 1) {
+                    let candidate = max(width(i, j), best[k - 1][j])
+                    if candidate < best[k][i] { best[k][i] = candidate; next[k][i] = j }
+                }
+            }
+        }
+        var result: [String] = []
+        var start = 0
+        for k in stride(from: count, to: 1, by: -1) {
+            let end = next[k][start]
+            result.append(words[start..<end].joined(separator: " "))
+            start = end
+        }
+        result.append(words[start...].joined(separator: " "))
+        return result.joined(separator: "\n")
+    }
+
     static func specs(
         for phrases: [Phrase],
         sourceClip: Clip,

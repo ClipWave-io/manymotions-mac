@@ -498,6 +498,8 @@ enum AppTheme {
     }
 
     enum Caption {
+        static let lookCellWidth: CGFloat = 96
+        static let lookCellHeight: CGFloat = 54
         static let defaultFontSize: Double = 48
         static let centerSnapValue: CGFloat = 0.5
         static let centerSnapThreshold: Double = 0.02

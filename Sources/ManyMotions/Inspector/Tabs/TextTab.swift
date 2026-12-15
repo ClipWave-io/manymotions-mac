@@ -215,7 +215,16 @@ struct TextAnimateTab: View {
     var body: some View {
         let anim = clip.textAnimation ?? TextAnimation()
         EditorPanelGroup(L10n.string("Animation")) {
-            CaptionStylePresetRow { preset in
+            InspectorRow(label: L10n.string("Animate")) {
+                Toggle("", isOn: Binding(
+                    get: { anim.isEnabled },
+                    set: { enabled in setAnim { $0.isEnabled = enabled } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+            }
+            CaptionLookGallery(selection: nil) { preset in
                 editor.cancelDebouncedCommit(key: "textHighlight")
                 editor.commitClipProperties(clipIds: targetIds) { clip in
                     var style = clip.textStyle ?? TextStyle()
@@ -228,18 +237,18 @@ struct TextAnimateTab: View {
             CaptionPresetGallery(
                 selection: Binding(
                     get: { anim.preset },
-                    set: { new in setAnim { $0.preset = new } }
+                    set: { new in setAnim { $0.preset = new; $0.composition = nil; $0.isEnabled = true } }
                 ),
                 highlight: anim.highlight
             )
-            if anim.preset.usesHighlight { highlightRow(anim) }
+            if anim.preset.usesHighlight || (anim.composition?.highlight ?? .none) != .none { highlightRow(anim) }
         }
     }
 
     private func setAnim(_ modify: (inout TextAnimation) -> Void) {
         var a = clip.textAnimation ?? TextAnimation()
         modify(&a)
-        let value: TextAnimation? = a.preset == .none ? nil : a
+        let value: TextAnimation? = a == TextAnimation() || (a.preset == .none && a.composition == nil && a.wordOverrides.isEmpty) ? nil : a
         editor.cancelDebouncedCommit(key: "textHighlight")
         editor.commitClipProperties(clipIds: targetIds) { $0.textAnimation = value }
     }
@@ -260,7 +269,7 @@ struct TextAnimateTab: View {
                 displayColor: (anim.highlight ?? TextAnimation.defaultHighlight).swiftUIColor,
                 onUserChange: { new in
                     editor.debouncedCommitClipProperties(clipIds: targetIds, key: "textHighlight") {
-                        guard var a = $0.textAnimation, a.preset.usesHighlight else { return }
+                        guard var a = $0.textAnimation, a.preset.usesHighlight || (a.composition?.highlight ?? .none) != .none else { return }
                         a.highlight = TextStyle.RGBA(new)
                         $0.textAnimation = a
                     }

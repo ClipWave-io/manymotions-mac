@@ -16,6 +16,9 @@ extension EditorViewModel {
         var provider: TranscriptionProvider = .local
         /// Animation applied to every generated caption clip (timed from the transcript).
         var animation: TextAnimation = TextAnimation()
+        /// Lines per caption; each multi-word caption is balanced across them.
+        var lines: Int = 1
+        var frameRange: Range<Int>? = nil
     }
 
     struct TimelineTranscriptRow: Identifiable, Sendable, Equatable {
@@ -233,7 +236,9 @@ extension EditorViewModel {
             maxWords: request.maxWords,
             maxCharacters: request.maxCharacters,
             gapSettings: request.gapSettings,
-            animation: animation
+            animation: animation,
+            lines: request.lines,
+            frameRange: request.frameRange
         )
         let specs = try await CaptionSpecBuilder.build(input)
         try Task.checkCancellation()

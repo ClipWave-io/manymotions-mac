@@ -28,15 +28,19 @@ enum TextFrameRenderer {
         let fontSize = CGFloat(style.fontSize) * (renderSize.height / TextLayout.referenceCanvasHeight)
         let anim = clip.textAnimation
         let wordMotion = anim?.isActive == true
-            && [.perWord, .perLetter, .perLine].contains(anim?.preset.renderMode)
+            && [.perWord, .perLetter, .perLine].contains(anim?.renderMode)
         let raster = rasterBounds(style: style, boxes: boxes, fontSize: fontSize,
                                   renderSize: renderSize, coversWordMotion: wordMotion)
 
         if let anim, anim.isActive {
-            switch anim.preset.renderMode {
+            switch anim.renderMode {
             case .perWord, .perLetter, .perLine:
-                return renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
-                                     fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
+                let words = renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
+                                          fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
+                guard let words, anim.isEnabled, let composition = anim.composition,
+                      composition.delivery == .clip, composition.effect != .none else { return words }
+                return applyEntrance(words, TextAnimator.clipEntry(anim, rel: frame - clip.startFrame),
+                                     box: box, raster: raster, renderSize: renderSize)
             case .counting:
                 return renderCounting(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
                                       fontSize: fontSize, frame: frame, renderSize: renderSize)
@@ -377,34 +381,67 @@ enum TextFrameRenderer {
     private static func renderPerWord(clip: Clip, content: String, style: TextStyle, boxes: LayoutBoxes,
                                       raster: CGRect, fontSize: CGFloat, anim: TextAnimation, frame: Int,
                                       renderSize: CGSize) -> CIImage? {
-        let letters = anim.preset.renderMode == .perLetter
+        let letters = anim.renderMode == .perLetter
         let layout = perWordLayout(clip: clip, content: content, style: style, boxes: boxes,
                                    raster: raster, fontSize: fontSize, renderSize: renderSize, letters: letters)
         let rel = frame - clip.startFrame
-        let lineOfToken = anim.preset.renderMode == .perLine ? lineIndices(layout) : nil
+        let composition: TextAnimation.Composition? = !anim.isEnabled
+            ? TextAnimation.Composition(effect: .none, delivery: .clip, highlight: .none)
+            : anim.composition ?? (anim.wordOverrides.contains { $0.effect != nil } ? anim.effectiveComposition : nil)
+        let lineOfToken = anim.renderMode == .perLine || composition?.delivery == .line ? lineIndices(layout) : nil
         let states = layout.timings.enumerated().map { index, timing in
-            if let lineOfToken {
-                let line = TextAnimator.lineTiming(index: lineOfToken[index], anim: anim)
-                return TextAnimator.lineState(anim, line: line, rel: rel, base: style.color)
-            }
-            if letters {
-                return TextAnimator.letterState(anim, letter: timing, index: index, rel: rel, base: style.color)
-            }
-            let nextWord = layout.timings.indices.contains(index + 1)
-                ? layout.timings[index + 1]
-                : nil
-            return TextAnimator.wordState(
-                anim,
-                word: timing,
-                nextWord: nextWord,
-                rel: rel,
-                base: style.color
-            )
+            let override = letters ? nil : anim.wordOverride(at: index)
+            return TextAnimator.applying(override, to: tokenState(
+                anim, composition: composition, override: override, index: index, timing: timing,
+                layout: layout, lineOfToken: lineOfToken, letters: letters, rel: rel, base: override?.color ?? style.color
+            ))
         }
 
         // The output depends on the frame only through the word states.
         return cachedImage(content: content, style: style, boxes: boxes, raster: raster,
                            renderSize: renderSize, state: stateHash(states)) { ctx in
+            drawPerWord(ctx, layout: layout, states: states, style: style, fontSize: fontSize, raster: raster)
+        }
+    }
+
+    private static func tokenState(
+        _ anim: TextAnimation,
+        composition: TextAnimation.Composition?,
+        override: TextAnimation.WordOverride?,
+        index: Int,
+        timing: WordTiming,
+        layout: PerWordLayout,
+        lineOfToken: [Int]?,
+        letters: Bool,
+        rel: Int,
+        base: TextStyle.RGBA
+    ) -> TextAnimator.WordState {
+        let nextWord = layout.timings.indices.contains(index + 1) ? layout.timings[index + 1] : nil
+        if let composition {
+            return TextAnimator.composedState(
+                anim, composition: composition, effect: override?.effect ?? composition.effect,
+                word: timing, nextWord: nextWord,
+                line: lineOfToken.map { TextAnimator.lineTiming(index: $0[index], anim: anim) },
+                rel: rel, base: base
+            )
+        }
+        if let lineOfToken {
+            return TextAnimator.lineState(anim, line: TextAnimator.lineTiming(index: lineOfToken[index], anim: anim), rel: rel, base: base)
+        }
+        if letters {
+            return TextAnimator.letterState(anim, letter: timing, index: index, rel: rel, base: base)
+        }
+        return TextAnimator.wordState(anim, word: timing, nextWord: nextWord, rel: rel, base: base)
+    }
+
+    private static func drawPerWord(
+        _ ctx: CGContext,
+        layout: PerWordLayout,
+        states: [TextAnimator.WordState],
+        style: TextStyle,
+        fontSize: CGFloat,
+        raster: CGRect
+    ) {
             let fillAttrs = style.attributes(size: fontSize)
             let undercoatAttrs = style.drawsGlyphOutline
                 ? style.outlineUndercoatAttributes(size: fontSize)
@@ -439,7 +476,6 @@ enum TextFrameRenderer {
             }
 
             drawWordPlacements(ctx, placements, style: style, fontSize: fontSize, font: font)
-        }
     }
 
     private struct WordPlacement {
@@ -461,7 +497,7 @@ enum TextFrameRenderer {
             ctx.saveGState()
             ctx.setAlpha(CGFloat(p.state.opacity))
             let cx = p.penX + p.width / 2, cy = p.penY + fontSize * 0.35
-            ctx.translateBy(x: 0, y: -p.state.dy * fontSize)
+            ctx.translateBy(x: p.state.dx * fontSize, y: -p.state.dy * fontSize)
             ctx.translateBy(x: cx, y: cy)
             ctx.scaleBy(x: p.state.scale, y: p.state.scale)
             if p.state.rotation != 0 { ctx.rotate(by: -p.state.rotation * .pi / 180) }

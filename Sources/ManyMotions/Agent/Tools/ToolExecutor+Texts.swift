@@ -117,18 +117,18 @@ struct ParsedTextTransform {
 extension ToolExecutor {
     private static let addTextsAllowedKeys: Set<String> = Set([
         "trackIndex", "startFrame", "endFrame", "content",
-        "style", "transform", "animation", "highlightColor", "fillMode", "stylePreset",
+        "style", "transform", "animation", "highlightColor", "fillMode", "preset",
     ])
 
     private static let updateTextAllowedKeys: Set<String> = Set([
         "clipIds", "captionGroupId", "content",
-        "style", "transform", "animation", "highlightColor", "fillMode", "stylePreset",
-    ])
+        "style", "transform", "animation", "highlightColor", "fillMode", "preset",
+    ]).union(TextAnimationPatch.keys)
 
     func parseCaptionStylePreset(_ args: [String: Any], path: String) throws -> CaptionStylePreset? {
-        guard let raw = args.string("stylePreset") else { return nil }
+        guard let raw = args.string("preset") else { return nil }
         guard let preset = CaptionStylePreset(rawValue: raw) else {
-            throw ToolError("\(path).stylePreset: must be one of \(CaptionStylePreset.allCases.map(\.rawValue).joined(separator: ", "))")
+            throw ToolError("\(path).preset: must be one of \(CaptionStylePreset.allCases.map(\.rawValue).joined(separator: ", "))")
         }
         return preset
     }
@@ -608,7 +608,15 @@ extension ToolExecutor {
         }
         guard !clipIds.isEmpty else { throw ToolError("Provide a non-empty 'clipIds' array or a 'captionGroupId'") }
 
-        let textStylePatch = try parseTextStylePatch(args, path: "update_text")
+        var animationPatch = try TextAnimationPatch.parse(args, path: "update_text")
+        if animationPatch.touchesWords {
+            let refused = ["content", "transform", "preset", "animation", "highlightColor"].filter(args.keys.contains)
+            guard refused.isEmpty else {
+                throw ToolError("update_text: \(refused.joined(separator: ", ")) belong to the whole clip; omit words.")
+            }
+            try animationPatch.takeWordStyle(args["style"] as? [String: Any], path: "update_text")
+        }
+        let textStylePatch = animationPatch.touchesWords ? nil : try parseTextStylePatch(args, path: "update_text")
         let transform = try parseTextTransform(args["transform"], path: "update_text.transform")
         let animation = try parseTextAnimation(preset: args.string("animation"), highlightColor: args.string("highlightColor"), path: "update_text")
         let shouldSetAnimation = args.string("animation") != nil
@@ -616,7 +624,8 @@ extension ToolExecutor {
         let fillMode = try parseTextFillMode(args.string("fillMode"), path: "update_text")
         let stylePreset = try parseCaptionStylePreset(args, path: "update_text")
 
-        guard hasContent || textStylePatch?.hasAnyField == true || transform != nil || shouldSetAnimation || highlightOnly != nil || fillMode != nil || stylePreset != nil else {
+        guard hasContent || textStylePatch?.hasAnyField == true || transform != nil || shouldSetAnimation || highlightOnly != nil || fillMode != nil || stylePreset != nil
+                || animationPatch.touchesWholeClip || animationPatch.touchesWords else {
             throw ToolError("update_text needs at least one text property to apply")
         }
 
@@ -653,8 +662,16 @@ extension ToolExecutor {
         }
 
         var beforeClips: [String: Clip] = [:]
+        var patchedAnimations: [String: TextAnimation?] = [:]
         for id in clipIds {
-            beforeClips[id] = editor.clipFor(id: id)
+            let clip = editor.clipFor(id: id)
+            beforeClips[id] = clip
+            if animationPatch.touchesWholeClip || animationPatch.touchesWords, let clip {
+                patchedAnimations[id] = try animationPatch.apply(
+                    to: clip.textAnimation, content: clip.textContent ?? "",
+                    clipFontSize: (clip.textStyle ?? TextStyle()).fontSize, clipId: id
+                )
+            }
         }
         let snapshot = timelineSnapshot(editor)
         let actionName = clipIds.count == 1 ? "Update Text (Agent)" : "Update Texts (Agent)"
@@ -681,6 +698,7 @@ extension ToolExecutor {
                     stylePreset.apply(to: &style, animation: &presetAnimation)
                     clip.textStyle = style
                     if !shouldSetAnimation { clip.textAnimation = presetAnimation }
+                    if transform?.y == nil, let y = stylePreset.centerY { clip.transform.centerY = y }
                 }
                 if let textStylePatch, textStylePatch.hasAnyField {
                     var style = clip.textStyle ?? TextStyle()
@@ -733,6 +751,9 @@ extension ToolExecutor {
                 }
                 if let fillMode {
                     clip.setTextFillMode(fillMode, footageMatteColor: textStylePatch?.color)
+                }
+                if let patched = patchedAnimations[clip.id] {
+                    clip.textAnimation = patched
                 }
             }
         }

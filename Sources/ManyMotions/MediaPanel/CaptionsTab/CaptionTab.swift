@@ -19,6 +19,10 @@ struct CaptionTab: View {
     @State private var animationHighlight: TextStyle.RGBA = TextAnimation.defaultHighlight
     @State private var censorProfanity = false
     @State private var maxWords: Int?
+    @State private var look: CaptionStylePreset?
+    /// The selected look's animation; replaced when an animation preset is picked.
+    @State private var lookAnimation: TextAnimation?
+    @State private var lines = 1
     @State private var maxCharacters: Int?
     @State private var maximumGapSeconds = CaptionGapSettings.default.maximumGapSeconds
     @State private var locale: Locale?
@@ -473,15 +477,21 @@ struct CaptionTab: View {
 
     private var animationSection: some View {
         EditorPanelGroup(L10n.string("Animation"), isExpanded: $animationExpanded) {
-            CaptionStylePresetRow { preset in
+            CaptionLookGallery(selection: look) { preset in
                 var animation: TextAnimation?
                 preset.apply(to: &style, animation: &animation)
-                if let animation {
-                    animationPreset = animation.preset
-                    animationHighlight = animation.highlight ?? TextAnimation.defaultHighlight
-                }
+                look = preset
+                lookAnimation = animation
+                maxWords = preset.maxWords
+                lines = preset.lines
+                if let y = preset.centerY { center.y = CGFloat(y) }
+                animationPreset = animation?.preset ?? .none
+                animationHighlight = animation?.highlight ?? TextAnimation.defaultHighlight
             }
-            CaptionPresetGallery(selection: $animationPreset, highlight: animationHighlight)
+            CaptionPresetGallery(selection: Binding(
+                get: { animationPreset },
+                set: { animationPreset = $0; lookAnimation = nil }
+            ), highlight: animationHighlight)
             if animationPreset.usesHighlight {
                 InspectorRow(
                     label: L10n.string("Highlight"),
@@ -584,7 +594,8 @@ struct CaptionTab: View {
             maxCharacters: maxCharacters,
             gapSettings: CaptionGapSettings(maximumGapSeconds: maximumGapSeconds) ?? .default,
             provider: provider,
-            animation: TextAnimation(preset: animationPreset, highlight: animationHighlight)
+            animation: lookAnimation ?? TextAnimation(preset: animationPreset, highlight: animationHighlight),
+            lines: lines
         )
         Task {
             isGenerating = true

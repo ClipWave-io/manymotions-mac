@@ -1065,7 +1065,7 @@ enum ToolDefinitions {
                             ], textStyleProperties(detailed: false), [
                                 "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
                                 "highlightColor": ["type": "string", "description": "Active-word hex."],
-                                "stylePreset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look applied before style/animation overrides: hormozi = bold uppercase, black outline, active word punches in yellow; minimal = clean medium sans with soft shadow, words fade in; karaoke = words fill with color as they are spoken; boxed = active word sits on a colored box. Keeps size and position."],
+                                "preset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look: sets typography, animation (effect, delivery, highlight), words per caption, lines, and position together. regular is the clean default. Send style, transform, maxWords, or lines in the same call to adjust it. Set only when the user asks for a caption style."],
                                 "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography (default). footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when color is omitted. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
                             ]),
                             "required": ["startFrame", "endFrame", "content"],
@@ -1096,8 +1096,14 @@ enum ToolDefinitions {
                 ], textStyleProperties(detailed: true), [
                     "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Animation preset; off clears."],
                     "highlightColor": ["type": "string", "description": "Active-word hex."],
-                    "stylePreset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look applied before style/animation overrides: hormozi = bold uppercase, black outline, active word punches in yellow; minimal = clean medium sans with soft shadow, words fade in; karaoke = words fill with color as they are spoken; boxed = active word sits on a colored box. Keeps size and position."],
+                    "preset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look: sets typography, animation (effect, delivery, highlight), words per caption, lines, and position together. regular is the clean default. Send style, transform, maxWords, or lines in the same call to adjust it. Set only when the user asks for a caption style."],
                     "fillMode": ["type": "string", "enum": TextFillMode.allCases.map(\.rawValue), "description": "color = solid typography. footage = stencil layers below through the letter shapes over a matte set by style.color, defaulting to black when entering without color. inverted = white Difference-blended glyphs; color, outline, shadow, and background are ignored while active."],
+                    "effect": ["type": "string", "enum": ["default"] + TextAnimation.Effect.allCases.map(\.rawValue), "description": "How text arrives; delivery chooses whether the whole clip, each line, or each word arrives this way. pop scales up from small, punchIn settles from oversized, blurIn sharpens from a blur, fromLeft/fromRight slide in, typewriter types characters and ignores delivery and highlight. Without words it sets the clip's effect and clears word effects; with words it overrides just those words (not none or typewriter), and default makes them follow the clip again."],
+                    "delivery": ["type": "string", "enum": TextAnimation.Delivery.allCases.map(\.rawValue), "description": "Which unit arrives as one piece: clip = all at once; line = each line in turn; word = each word at its spoken time (spread evenly without a transcript). Whole clip only."],
+                    "highlight": ["type": "string", "enum": TextAnimation.Highlight.allCases.map(\.rawValue), "description": "How the word being spoken stands out: color tints it, block draws a box behind it, karaoke sweeps it and keeps spoken words lit. Color from highlightColor. Combines with any effect except typewriter. Whole clip only."],
+                    "animationEnabled": ["type": "boolean", "description": "The Inspector's Animation switch. false stops the clip animating but keeps the settings so true restores them; true starts a fade when there is nothing to restore. Whole clip only."],
+                    "words": ["type": "array", "items": ["type": "integer", "minimum": 0], "description": "Scopes style (color, fontSize, background.color), effect, and opacity to these 0-based word indices — whitespace-separated words of the content — for emphasis such as one keyword larger, in an accent color, boxed, or faded. Omit to edit the whole clip. Every index must exist in every targeted clip; use clipIds for individual captions. fontSize stays within 0.25×–4× of the clip's."],
+                    "opacity": ["type": "number", "minimum": 0, "maximum": 1, "description": "Opacity of the listed words, multiplied by the clip's own opacity; 1 follows the clip. Requires words."],
                 ]),
                 required: []
             )
@@ -1117,6 +1123,9 @@ enum ToolDefinitions {
                     ],
                     "censorProfanity": ["type": "boolean", "description": "Mask profanity."],
                     "maxWords": ["type": "integer", "minimum": 1, "description": "Max words per caption."],
+                    "lines": ["type": "integer", "minimum": 1, "description": "Lines per caption (default 1, or the preset's). Each multi-word caption is balanced across this many lines, never more lines than words; maxWords and maxCharacters still decide where a new caption starts."],
+                    "startFrame": ["type": "integer", "minimum": 0, "description": "Optional inclusive timeline frame where captioning starts. Mutually exclusive with subtitleMediaRef."],
+                    "endFrame": ["type": "integer", "minimum": 1, "description": "Optional exclusive timeline frame where captioning ends; omit for the timeline end. Mutually exclusive with subtitleMediaRef."],
                     "maxCharacters": [
                         "type": "integer",
                         "minimum": 1,
@@ -1131,7 +1140,7 @@ enum ToolDefinitions {
                 ], textStyleProperties(detailed: false), [
                     "animation": ["type": "string", "enum": TextAnimation.Preset.agentValues, "description": "Caption animation preset. Omit for static captions; set only when the user asks for animation."],
                     "highlightColor": ["type": "string", "description": "Active-word hex."],
-                    "stylePreset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Named caption look (typography + per-word animation); set only when the user asks for a caption style. hormozi = bold uppercase with black outline and the active word punching in yellow; minimal = clean sans, words fade in; karaoke = words fill with color as spoken; boxed = active word on a colored box. Explicit style/animation fields override it."],
+                    "preset": ["type": "string", "enum": CaptionStylePreset.allCases.map(\.rawValue), "description": "Caption look: sets typography, animation (effect, delivery, highlight), words per caption, lines, and position together. regular is the clean default. Send style, transform, maxWords, or lines in the same call to adjust it. Set only when the user asks for a caption style."],
                 ])
             )
         ),

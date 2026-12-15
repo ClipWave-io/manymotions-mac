@@ -27,6 +27,8 @@ enum TextAnimator {
         var scale: CGFloat = 1
         var dy: CGFloat = 0
         var rotation: CGFloat = 0
+        /// Horizontal offset as a fraction of the font size (positive = right).
+        var dx: CGFloat = 0
         var color: TextStyle.RGBA
         var bgColor: TextStyle.RGBA?
         /// Karaoke sweep: the leading fraction of the word drawn in `fillColor`.
@@ -36,16 +38,29 @@ enum TextAnimator {
         var blur: CGFloat = 0
     }
 
-    static func entranceFrames(_ anim: TextAnimation) -> Int {
-        max(1, Int((Double(max(1, anim.perWordFrames)) * anim.preset.entranceScale).rounded()))
+    private static func entrancePreset(_ anim: TextAnimation) -> TextAnimation.Preset {
+        anim.composition.map { $0.effect.entrancePreset } ?? anim.preset
     }
 
-    /// Whole-clip entrance. Non-entrance presets return identity.
+    static func entranceFrames(_ anim: TextAnimation) -> Int {
+        max(1, Int((Double(max(1, anim.perWordFrames)) * entrancePreset(anim).entranceScale).rounded()))
+    }
+
+    /// Whole-clip entrance. Non-entrance presets, and compositions delivered by line or word, return identity.
     static func clipEntry(_ anim: TextAnimation, rel: Int) -> ClipState {
+        guard anim.isEnabled else { return .identity }
+        guard let composition = anim.composition else { return clipEntry(anim.preset, anim, rel: rel) }
+        guard composition.delivery == .clip else { return .identity }
+        var state = clipEntry(composition.effect.entrancePreset, anim, rel: rel)
+        if composition.effect == .fromRight { state.dx = -state.dx }
+        return state
+    }
+
+    private static func clipEntry(_ preset: TextAnimation.Preset, _ anim: TextAnimation, rel: Int) -> ClipState {
         let dur = entranceFrames(anim)
         let t = progress(rel, start: 0, dur: dur)
         let raw = linear(rel, start: 0, dur: dur)
-        switch anim.preset {
+        switch preset {
         case .fadeIn:
             return ClipState(opacity: Float(t))
         case .popIn:
@@ -205,6 +220,86 @@ enum TextAnimator {
         default:
             return WordState(color: base)
         }
+    }
+
+    // MARK: - Compositions (effect × delivery × highlight)
+
+    /// One unit (a line or a word) arriving with `effect`, `raw` 0→1 across its entrance.
+    static func unitState(_ effect: TextAnimation.Effect, raw: Double, base: TextStyle.RGBA) -> WordState {
+        let e = Interpolation.easeOut.curve(raw)
+        switch effect {
+        case .none, .typewriter:
+            return WordState(color: base)
+        case .fade:
+            return WordState(opacity: Float(smoothstep(raw)), color: base)
+        case .rise:
+            return WordState(opacity: Float(min(1, raw * 2)), dy: 0.6 * CGFloat(1 - e), color: base)
+        case .pop:
+            let pop = Interpolation.overshoot.curve(raw)
+            return WordState(opacity: Float(min(1, max(0, pop * 1.6))), scale: CGFloat(0.5 + 0.5 * pop), color: base)
+        case .punchIn:
+            return WordState(opacity: Float(min(1, raw * 3)), scale: 1 + 0.45 * CGFloat(1 - e), color: base)
+        case .blurIn:
+            return WordState(opacity: Float(min(1, raw * 1.5)), color: base, blur: 0.35 * CGFloat(1 - e))
+        case .fromLeft, .fromRight:
+            let side: CGFloat = effect == .fromLeft ? -1 : 1
+            return WordState(opacity: Float(min(1, raw * 2)), dx: side * 1.2 * CGFloat(1 - e), color: base)
+        }
+    }
+
+    /// Token state for an authored or derived composition, before per-word overrides scale or fade it.
+    static func composedState(
+        _ anim: TextAnimation,
+        composition: TextAnimation.Composition,
+        effect: TextAnimation.Effect,
+        word: WordTiming,
+        nextWord: WordTiming?,
+        line: WordTiming?,
+        rel: Int,
+        base: TextStyle.RGBA
+    ) -> WordState {
+        let hand = max(1, anim.perWordFrames)
+        var state: WordState
+        switch composition.delivery {
+        case .word:
+            let duration = effect == .pop || effect == .punchIn ? max(2, hand) : hand
+            state = rel >= word.startFrame
+                ? unitState(effect, raw: linear(rel, start: word.startFrame, dur: duration), base: base)
+                : WordState(opacity: 0, color: base)
+        case .line:
+            let line = line ?? word
+            state = unitState(effect, raw: linear(rel, start: line.startFrame, dur: max(1, line.endFrame - line.startFrame)), base: base)
+        case .clip:
+            state = WordState(color: base)
+        }
+        let highlight = anim.highlight ?? TextAnimation.defaultHighlight
+        switch composition.highlight {
+        case .none:
+            break
+        case .color:
+            let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: min(hand, 4))
+            state.color = lerp(state.color, highlight, CGFloat(on))
+        case .block:
+            let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: min(hand, 4))
+            var block = highlight
+            block.a *= on
+            state.bgColor = block
+        case .karaoke:
+            let span = max(1, word.endFrame - word.startFrame)
+            state.fill = CGFloat(rel >= word.endFrame ? 1 : linear(rel, start: word.startFrame, dur: span))
+            state.fillColor = highlight
+        }
+        return state
+    }
+
+    /// Applies one word's stored look on top of its animated state.
+    static func applying(_ override: TextAnimation.WordOverride?, to state: WordState) -> WordState {
+        guard let override else { return state }
+        var state = state
+        if let opacity = override.opacity { state.opacity *= Float(opacity) }
+        if let scale = override.scale { state.scale *= CGFloat(scale) }
+        if let background = override.background, state.bgColor == nil { state.bgColor = background }
+        return state
     }
 
     /// Tints the active word if a highlight is set.

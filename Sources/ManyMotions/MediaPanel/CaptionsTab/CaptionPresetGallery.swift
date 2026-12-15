@@ -96,22 +96,82 @@ private struct CaptionPresetCell: View {
     }
 }
 
-/// One-click caption looks; each sets typography and a per-word animation.
-struct CaptionStylePresetRow: View {
+/// Caption looks as a grid of rendered samples; picking one sets typography, animation, words per caption, lines, and position.
+struct CaptionLookGallery: View {
+    let selection: CaptionStylePreset?
     let apply: (CaptionStylePreset) -> Void
 
+    private let columns = [GridItem(.adaptive(minimum: AppTheme.Caption.lookCellWidth), spacing: AppTheme.Spacing.sm)]
+
     var body: some View {
-        InspectorRow(label: L10n.string("Style")) {
-            Menu {
-                ForEach(CaptionStylePreset.allCases, id: \.self) { preset in
-                    Button(L10n.string(key: preset.displayName)) { apply(preset) }
-                }
-            } label: {
-                Text(L10n.string("Apply Look…"))
-                    .font(.system(size: AppTheme.FontSize.sm))
+        LazyVGrid(columns: columns, alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            ForEach(CaptionStylePreset.allCases, id: \.self) { look in
+                CaptionLookCell(look: look, selected: selection == look)
+                    .onTapGesture { apply(look) }
             }
-            .menuStyle(.button)
-            .controlSize(.small)
         }
+    }
+}
+
+private struct CaptionLookCell: View {
+    let look: CaptionStylePreset
+    let selected: Bool
+
+    @State private var image: CGImage?
+    @Environment(\.displayScale) private var displayScale
+
+    private static let cell = CGSize(width: AppTheme.Caption.lookCellWidth, height: AppTheme.Caption.lookCellHeight)
+    private static let sample = "Make it pop"
+
+    var body: some View {
+        VStack(spacing: AppTheme.Spacing.xxs) {
+            ZStack {
+                RoundedRectangle(cornerRadius: AppTheme.Radius.sm)
+                    .fill(AppTheme.Background.previewCanvasColor)
+                if let image {
+                    Image(decorative: image, scale: max(1, displayScale)).interpolation(.high)
+                }
+            }
+            .frame(width: Self.cell.width, height: Self.cell.height)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.sm))
+            .overlay(
+                RoundedRectangle(cornerRadius: AppTheme.Radius.sm)
+                    .strokeBorder(
+                        selected ? AppTheme.Accent.timecodeColor : AppTheme.Border.subtleColor,
+                        lineWidth: selected ? AppTheme.BorderWidth.medium : AppTheme.BorderWidth.hairline)
+            )
+            Text(L10n.string(key: look.displayName))
+                .font(.system(size: AppTheme.FontSize.xxs, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? AppTheme.Text.primaryColor : AppTheme.Text.tertiaryColor)
+                .lineLimit(1)
+        }
+        .contentShape(Rectangle())
+        .task(id: displayScale) {
+            image = await CaptionPreviewRasterizer.shared.image(
+                clip: Self.sampleClip(look), frame: Self.posterFrame, size: Self.cell, scale: max(1, displayScale)
+            )
+        }
+    }
+
+    private static let posterFrame = 40
+
+    /// The sample with its second word being spoken, so highlights and karaoke show.
+    private static func sampleClip(_ look: CaptionStylePreset) -> Clip {
+        var style = TextStyle.caption
+        var animation: TextAnimation?
+        look.apply(to: &style, animation: &animation)
+        style.fontSize *= 3.4
+        let words = look.maxWords == 1 ? ["Pop"] : sample.split(separator: " ").map(String.init)
+        var clip = CaptionPreviewRender.clip(
+            content: words.joined(separator: " "), style: style,
+            transform: Transform(centerX: 0.5, centerY: 0.5, width: 0.94, height: 0.8),
+            preset: .none, highlight: nil
+        )
+        clip.durationFrames = 60
+        clip.textAnimation = animation
+        clip.wordTimings = words.enumerated().map { index, word in
+            WordTiming(text: word, startFrame: index * 20, endFrame: index * 20 + 20)
+        }
+        return clip
     }
 }

@@ -4,7 +4,7 @@ import Foundation
 extension ToolExecutor {
     private static let addCaptionsAllowedKeys: Set<String> = Set([
         "style", "transform", "censorProfanity", "language", "animation", "highlightColor", "maxWords",
-        "maxCharacters", "trackId", "maximumGapSeconds", "subtitleMediaRef", "stylePreset",
+        "maxCharacters", "trackId", "maximumGapSeconds", "subtitleMediaRef", "preset", "lines", "startFrame", "endFrame",
     ])
 
     func addCaptions(_ editor: EditorViewModel, _ args: [String: Any]) async throws -> ToolResult {
@@ -33,6 +33,7 @@ extension ToolExecutor {
 
         let transform = try parseTextTransform(args["transform"], path: "add_captions.transform")
         var center = AppTheme.Caption.defaultCenter
+        if let y = stylePreset?.centerY { center.y = CGFloat(y) }
         if let x = transform?.x { center.x = CGFloat(x) }
         if let y = transform?.y { center.y = CGFloat(y) }
 
@@ -42,8 +43,18 @@ extension ToolExecutor {
             animation.highlight = hex
         }
 
-        let maxWords = try captionLimit("maxWords", from: args)
+        let maxWords = try captionLimit("maxWords", from: args) ?? stylePreset?.maxWords
         let maxCharacters = try captionLimit("maxCharacters", from: args)
+        let lines = try captionLimit("lines", from: args) ?? stylePreset?.lines ?? 1
+        var frameRange: Range<Int>?
+        if args["startFrame"] != nil || args["endFrame"] != nil {
+            let start = args["startFrame"].map { _ in exactJSONInt(args["startFrame"]) } ?? 0
+            let end = args["endFrame"].map { _ in exactJSONInt(args["endFrame"]) } ?? editor.timeline.totalFrames
+            guard let start, let end, start >= 0, end > start else {
+                throw ToolError("add_captions: startFrame must be an integer >= 0 and endFrame an integer greater than it.")
+            }
+            frameRange = start..<end
+        }
 
         let gapSettings: CaptionGapSettings
         if let rawMaximumGap = args["maximumGapSeconds"] {
@@ -83,6 +94,8 @@ extension ToolExecutor {
         request.maxCharacters = maxCharacters
         request.gapSettings = gapSettings
         request.animation = animation
+        request.lines = lines
+        request.frameRange = frameRange
 
         try await Self.validateCloudTranscriptionAccess(for: request, in: editor)
 
