@@ -458,6 +458,94 @@ struct InspectorView: View {
                         editor.commitClipSpeed(ids: clips.map(\.id), newSpeed: newVal)
                     }
                 }
+                speedRampRows(clips: clips)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func speedRampRows(clips: [Clip]) -> some View {
+        let rampable = clips.filter { $0.mediaType != .image }
+        if !rampable.isEmpty {
+            let ids = rampable.map(\.id)
+            let sharedRamp = sharedClipValue(rampable) { $0.speedRamp }
+            propertyRow(
+                label: L10n.string("Speed Ramp"),
+                onReset: { editor.setSpeedRamp(nil, clipIds: ids, actionName: "Remove Speed Ramp") }
+            ) {
+                Menu {
+                    Button(L10n.string("None")) { editor.setSpeedRamp(nil, clipIds: ids, actionName: "Remove Speed Ramp") }
+                    Divider()
+                    ForEach(SpeedRampPreset.allCases, id: \.self) { preset in
+                        Button(L10n.string(key: preset.label)) {
+                            editor.setSpeedRamp(preset.ramp, clipIds: ids)
+                        }
+                    }
+                } label: {
+                    Text(speedRampMenuTitle(rampable, shared: sharedRamp))
+                        .font(.system(size: AppTheme.FontSize.sm))
+                }
+                .menuStyle(.button)
+                .controlSize(.small)
+            }
+            if let ramp = sharedRamp ?? nil {
+                SpeedRampEditor(ramp: ramp) { edited in
+                    editor.setSpeedRamp(edited, clipIds: ids, actionName: "Edit Speed Ramp")
+                }
+            }
+            let videos = rampable.filter { $0.mediaType == .video }
+            if !videos.isEmpty {
+                smoothSlowMotionRow(videos)
+            }
+        }
+    }
+
+    private func speedRampMenuTitle(_ clips: [Clip], shared: SpeedRamp??) -> String {
+        guard let shared else { return L10n.string("Mixed") }
+        guard let ramp = shared else { return L10n.string("None") }
+        if let preset = SpeedRampPreset.allCases.first(where: { $0.ramp == ramp }) {
+            return L10n.string(key: preset.label)
+        }
+        return L10n.string("Custom")
+    }
+
+    private func smoothSlowMotionRow(_ videos: [Clip]) -> some View {
+        let allOn = videos.allSatisfy(\.smoothSlowMotion)
+        let status = videos.first.map(editor.smoothSlowMotionStatus(for:)) ?? .off
+        return VStack(alignment: .leading, spacing: AppTheme.Spacing.xxs) {
+            propertyRow(label: L10n.string("Smooth Slow Motion")) {
+                HStack(spacing: AppTheme.Spacing.sm) {
+                    switch status {
+                    case .rendering:
+                        ProgressView().controlSize(.mini)
+                        Text(L10n.string("Interpolating…"))
+                            .font(.system(size: AppTheme.FontSize.xs))
+                            .foregroundStyle(AppTheme.Text.tertiaryColor)
+                    case .failed:
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(Color(AppTheme.Status.error))
+                    case .off, .ready:
+                        EmptyView()
+                    }
+                    Spacer(minLength: 0)
+                    Toggle(String(), isOn: Binding(
+                        get: { allOn },
+                        set: { editor.setSmoothSlowMotion($0, clipIds: videos.map(\.id)) }
+                    ))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .accessibilityLabel(L10n.string("Smooth Slow Motion"))
+                }
+            }
+            .help(SmoothSlowMotion.method == .frameRateConversion
+                ? L10n.string("Generates in-between frames with on-device motion interpolation so slowed footage plays smoothly.")
+                : L10n.string("Generates in-between frames by blending neighbors so slowed footage plays smoothly."))
+            if case .failed(let message) = status {
+                Text(verbatim: message)
+                    .font(.system(size: AppTheme.FontSize.xs))
+                    .foregroundStyle(Color(AppTheme.Status.error))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -157,6 +157,7 @@ enum AppTheme {
 
     enum Curve {
         static let editorHeight: CGFloat = 180
+        static let speedRampHeight: CGFloat = 96
         static let pointDiameter: CGFloat = 9
         /// Invisible grab target around each point — much larger than the dot so it's easy to hit.
         static let pointHitDiameter: CGFloat = 30

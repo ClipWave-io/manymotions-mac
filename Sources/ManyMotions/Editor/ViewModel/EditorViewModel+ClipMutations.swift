@@ -164,6 +164,14 @@ extension EditorViewModel {
         right.trimStartFrame = clip.trimStartFrame + leftSource
         right.fadeInFrames = 0
 
+        if let head = clip.rampSegmentTrims(keeping: 0..<splitOffset),
+           let tail = clip.rampSegmentTrims(keeping: splitOffset..<clip.durationFrames) {
+            (left.trimStartFrame, left.trimEndFrame) = (head.trimStart, head.trimEnd)
+            (left.speedRamp, left.speed) = (head.ramp.isUniform ? nil : head.ramp, head.ramp.averageSpeed)
+            (right.trimStartFrame, right.trimEndFrame) = (tail.trimStart, tail.trimEnd)
+            (right.speedRamp, right.speed) = (tail.ramp.isUniform ? nil : tail.ramp, tail.ramp.averageSpeed)
+        }
+
         (left.opacityTrack,  right.opacityTrack)  = splitKeyframeTrack(clip.opacityTrack,  at: splitOffset, fallback: clip.opacity)
         (left.volumeTrack,   right.volumeTrack)   = splitKeyframeTrack(clip.volumeTrack,   at: splitOffset, fallback: clip.volume)
         (left.positionTrack, right.positionTrack) = splitKeyframeTrack(clip.positionTrack, at: splitOffset, fallback: AnimPair(a: 0, b: 0))
@@ -276,31 +284,40 @@ extension EditorViewModel {
     }
 
     fileprivate func setClipSpeed(at loc: ClipLocation, newSpeed: Double, ripple: Bool = true) {
-        let ti = loc.trackIndex
-        let clip = timeline.tracks[ti].clips[loc.clipIndex]
+        let clip = timeline.tracks[loc.trackIndex].clips[loc.clipIndex]
         let basis = dragBefore[clip.id] ?? clip
+        let ramp = basis.speedRamp.map { $0.scaled(by: newSpeed / basis.speed) }
+        let effectiveSpeed = ramp?.averageSpeed ?? newSpeed
         let newDuration = Self.retimedDurationFrames(
-            durationFrames: basis.durationFrames, speed: basis.speed, newSpeed: newSpeed)
-        let oldDuration = clip.durationFrames
-        let oldEnd = clip.endFrame
+            durationFrames: basis.durationFrames, speed: basis.speed, newSpeed: effectiveSpeed)
+        retimeClip(at: loc, ripple: ripple) { clip in
+            let oldDuration = clip.durationFrames
+            clip.speed = effectiveSpeed
+            clip.speedRamp = ramp
+            clip.durationFrames = newDuration
+            // Keyframe offsets are clip-relative, so retime them before the clamp drops them.
+            clip.rescaleWordTimings(from: oldDuration)
+            clip.rescaleKeyframes(by: Double(newDuration) / Double(oldDuration))
+            clip.clampKeyframesToDuration()
+            clip.clampFadesToDuration()
+        }
+        notifyTimelineChanged()
+    }
 
-        timeline.tracks[ti].clips[loc.clipIndex].speed = newSpeed
-        timeline.tracks[ti].clips[loc.clipIndex].durationFrames = newDuration
-        // Keyframe offsets are clip-relative, so retime them before the clamp drops them.
-        timeline.tracks[ti].clips[loc.clipIndex].rescaleWordTimings(from: oldDuration)
-        timeline.tracks[ti].clips[loc.clipIndex].rescaleKeyframes(by: Double(newDuration) / Double(oldDuration))
-        timeline.tracks[ti].clips[loc.clipIndex].clampKeyframesToDuration()
-        timeline.tracks[ti].clips[loc.clipIndex].clampFadesToDuration()
-
-        let rippleDelta = (clip.startFrame + newDuration) - oldEnd
+    /// Runs a duration-changing retime on one clip and ripples the contiguous clips after it.
+    func retimeClip(at loc: ClipLocation, ripple: Bool = true, _ retime: (inout Clip) -> Void) {
+        let ti = loc.trackIndex
+        let clipId = timeline.tracks[ti].clips[loc.clipIndex].id
+        let oldEnd = timeline.tracks[ti].clips[loc.clipIndex].endFrame
+        retime(&timeline.tracks[ti].clips[loc.clipIndex])
+        let rippleDelta = timeline.tracks[ti].clips[loc.clipIndex].endFrame - oldEnd
         if ripple, rippleDelta != 0 {
-            let chainIds = timeline.tracks[ti].contiguousClipIds(fromEnd: oldEnd, excludeId: clip.id)
+            let chainIds = timeline.tracks[ti].contiguousClipIds(fromEnd: oldEnd, excludeId: clipId)
             for ci in timeline.tracks[ti].clips.indices where chainIds.contains(timeline.tracks[ti].clips[ci].id) {
                 timeline.tracks[ti].clips[ci].startFrame += rippleDelta
             }
         }
         sortClips(trackIndex: ti)
-        notifyTimelineChanged()
     }
 
     // MARK: - Generic property edits

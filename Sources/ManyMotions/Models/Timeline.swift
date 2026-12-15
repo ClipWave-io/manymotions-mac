@@ -171,6 +171,10 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var trimStartFrame: Int = 0
     var trimEndFrame: Int = 0
     var speed: Double = 1.0
+    /// Variable speed across the clip; `speed` holds its average.
+    var speedRamp: SpeedRamp?
+    /// Plays slowed footage from an interpolated high-frame-rate render.
+    var smoothSlowMotion: Bool = false
     var volume: Double = 1.0
     var fadeInFrames: Int = 0
     var fadeOutFrames: Int = 0
@@ -207,7 +211,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, mediaRef, mediaType, sourceClipType, startFrame, durationFrames
-        case trimStartFrame, trimEndFrame, speed, volume
+        case trimStartFrame, trimEndFrame, speed, speedRamp, smoothSlowMotion, volume
         case fadeInFrames, fadeOutFrames, fadeInInterpolation, fadeOutInterpolation
         case opacity, transform, crop, edgeRounding, edgeSoftness
         case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings
@@ -372,7 +376,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         let sourceFrame = t * Double(fps)
         let offsetFromTrim = sourceFrame - Double(trimStartFrame)
         guard offsetFromTrim >= 0 else { return nil }
-        let frame = Int((Double(startFrame) + offsetFromTrim / max(speed, 0.0001)).rounded())
+        let frame = Int((Double(startFrame) + timelineOffset(atSourceOffset: offsetFromTrim)).rounded())
         guard frame >= startFrame && frame < endFrame else { return nil }
         return frame
     }
@@ -513,6 +517,8 @@ extension Clip {
             trimStartFrame: (try? c.decode(Int.self, forKey: .trimStartFrame)) ?? 0,
             trimEndFrame: (try? c.decode(Int.self, forKey: .trimEndFrame)) ?? 0,
             speed: (try? c.decode(Double.self, forKey: .speed)) ?? 1.0,
+            speedRamp: try? c.decode(SpeedRamp.self, forKey: .speedRamp),
+            smoothSlowMotion: (try? c.decode(Bool.self, forKey: .smoothSlowMotion)) ?? false,
             volume: (try? c.decode(Double.self, forKey: .volume)) ?? 1.0,
             fadeInFrames: (try? c.decode(Int.self, forKey: .fadeInFrames)) ?? 0,
             fadeOutFrames: (try? c.decode(Int.self, forKey: .fadeOutFrames)) ?? 0,

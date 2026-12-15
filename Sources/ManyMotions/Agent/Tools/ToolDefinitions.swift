@@ -36,6 +36,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case setClipProperties = "set_clip_properties"
     case copyClipSettings = "copy_clip_settings"
     case setKeyframes = "set_keyframes"
+    case setSpeedRamp = "set_speed_ramp"
     case applyLayout = "apply_layout"
     case syncClips = "sync_clips"
     case undo = "undo"
@@ -624,6 +625,24 @@ enum ToolDefinitions {
                     ],
                 ],
                 required: ["clipId", "property", "keyframes"]
+            )
+        ),
+        AgentTool(
+            name: .setSpeedRamp,
+            description: "Give clips a variable speed curve (speed ramp), clear it, or toggle smooth slow motion — one undoable action. Use for \"ramp into the jump\", \"bullet time on this shot\", \"montage speed\", or \"make the slow-mo smooth\". The same curve drives preview playback, export, and the inspector's speed graph.\n\nA ramp is a list of [position, speed] points: position 0–1 across the clip's timeline length, speed 0.1–10 (1 = normal); speed changes linearly between points and the ends are pinned to 0 and 1. The clip keeps the same source content, so its timeline length changes with the curve's average speed (followers on the track ripple, linked audio follows). The curve stretches with the clip if it's later trimmed; splitting keeps each side's motion exact. Presets: ramp_in (fast → normal), ramp_out (normal → fast), bullet_time (fast, long 0.2× hold, fast), montage, hero (brief 0.25× moment mid-clip), speed_up (0.5× → 2×), slow_down (2× → 0.5×). clear: true removes the ramp and keeps the average speed as a constant speed.\n\nsmoothSlowMotion (video clips) renders interpolated in-between frames in the background — motion-compensated on Apple silicon, frame blending otherwise — so speeds below 1× play smoothly; receipts report it as rendering, ready, or failed. Text, images, nested timelines and multicam clips can't be ramped. get_timeline reports speedRamp points on ramped clips and speed as the average.",
+            inputSchema: objectSchema(
+                properties: [
+                    "clipIds": ["type": "array", "items": ["type": "string"], "description": "Clips to ramp. Linked partners are included automatically."],
+                    "preset": ["type": "string", "enum": SpeedRampPreset.allCases.map(\.rawValue), "description": "Named curve. Use this, points, or clear."],
+                    "points": [
+                        "type": "array",
+                        "description": "Custom curve: 2–16 rows of [position 0–1, speed 0.1–10].",
+                        "items": ["type": "array", "items": ["type": "number"], "minItems": 2, "maxItems": 2],
+                    ],
+                    "clear": ["type": "boolean", "description": "true removes the ramp (constant average speed remains)."],
+                    "smoothSlowMotion": ["type": "boolean", "description": "Video clips only. true renders interpolated frames for smooth slow motion; false plays original frames."],
+                ],
+                required: ["clipIds"]
             )
         ),
         AgentTool(

@@ -167,7 +167,11 @@ enum CompositionBuilder {
 
         func loadSource(for clip: Clip, mediaType: AVMediaType) async throws -> LoadOutcome {
             try Task.checkCancellation()
-            let key = MediaLoadKey(mediaRef: clip.mediaRef, mediaType: mediaType)
+            let key = MediaLoadKey(
+                mediaRef: clip.mediaRef,
+                mediaType: mediaType,
+                smooth: mediaType == .video && clip.smoothSlowMotion
+            )
             if let outcome = loadOutcomesByMedia[key] { return outcome }
             let outcome = try await prepareSource(for: clip, mediaType: mediaType)
             loadOutcomesByMedia[key] = outcome
@@ -206,6 +210,10 @@ enum CompositionBuilder {
                     return FileManager.default.fileExists(atPath: resolvedURL.path) ? .unprocessable : .offline
                 }
             } else if mediaType == .video {
+                if clip.smoothSlowMotion,
+                   let smoothURL = await SmoothSlowMotion.cachedVideo(for: resolvedURL, mediaRef: clip.mediaRef) {
+                    return try await loadTrack(at: smoothURL, mediaType: .video, clip: clip)
+                }
                 return try await loadVideo(at: resolvedURL, clip: clip)
             } else {
                 mediaURL = resolvedURL
@@ -430,6 +438,7 @@ enum CompositionBuilder {
     private struct MediaLoadKey: Hashable {
         let mediaRef: String
         let mediaType: AVMediaType
+        let smooth: Bool
     }
 
     private struct TrackLoadKey: Hashable {
@@ -462,14 +471,23 @@ enum CompositionBuilder {
             compTrack.insertEmptyTimeRange(CMTimeRange(start: cursor, duration: gap))
         }
 
+        let assetDuration = (try? await sourceAsset.load(.duration)).flatMap { $0.isNumeric ? $0 : nil }
+        let available = assetDuration.map { $0 - trimStart }
+        if clip.speedRamp != nil {
+            guard insertRampedClip(clip, sourceTrack: sourceTrack, into: compTrack, at: clipStart,
+                                   trimStart: trimStart, available: available, timescale: timescale) else { return false }
+            cursor = clipStart + clipDuration
+            return true
+        }
+
         let sourceFrames = clip.speed == 1.0
             ? clip.durationFrames
             : max(1, Int(Double(clip.durationFrames) * clip.speed))
         let durationSeconds = Double(sourceFrames) / Double(timescale)
         var sourceDuration = CMTime(seconds: durationSeconds, preferredTimescale: sourceTimescale)
         // Baked sources can be a hair shorter than the original; clamp instead of throwing.
-        if let assetDuration = try? await sourceAsset.load(.duration), assetDuration.isNumeric {
-            sourceDuration = CMTimeMinimum(sourceDuration, assetDuration - trimStart)
+        if let available {
+            sourceDuration = CMTimeMinimum(sourceDuration, available)
         }
         guard sourceDuration > .zero else { return false }
         let sourceRange = CMTimeRange(start: trimStart, duration: sourceDuration)
@@ -477,7 +495,7 @@ enum CompositionBuilder {
         do {
             try compTrack.insertTimeRange(sourceRange, of: sourceTrack, at: clipStart)
         } catch {
-            let srcSeconds = (try? await sourceAsset.load(.duration).seconds) ?? 0
+            let srcSeconds = assetDuration?.seconds ?? 0
             Log.preview.error("""
                 insertTimeRange failed — skipping clip. \
                 clipId=\(clip.id) mediaRef=\(clip.mediaRef) \
@@ -493,6 +511,42 @@ enum CompositionBuilder {
 
         cursor = clipStart + clipDuration
         return true
+    }
+
+    /// Inserts a speed-ramped clip as short constant-speed pieces that follow the shared speed curve.
+    private static func insertRampedClip(
+        _ clip: Clip,
+        sourceTrack: AVAssetTrack,
+        into compTrack: AVMutableCompositionTrack,
+        at clipStart: CMTime,
+        trimStart: CMTime,
+        available: CMTime?,
+        timescale: CMTimeScale
+    ) -> Bool {
+        let sourceScale: CMTimeScale = 600_000
+        var insertedAny = false
+        for segment in clip.retimeSegments() {
+            let start = trimStart + CMTime(seconds: segment.sourceStart / Double(timescale), preferredTimescale: sourceScale)
+            var end = trimStart + CMTime(seconds: segment.sourceEnd / Double(timescale), preferredTimescale: sourceScale)
+            if let available { end = CMTimeMinimum(end, trimStart + available) }
+            let at = clipStart + CMTime(value: CMTimeValue(segment.timelineStart), timescale: timescale)
+            let target = CMTime(value: CMTimeValue(segment.timelineEnd - segment.timelineStart), timescale: timescale)
+            guard end > start else {
+                compTrack.insertEmptyTimeRange(CMTimeRange(start: at, duration: target))
+                continue
+            }
+            let sourceRange = CMTimeRange(start: start, end: end)
+            do {
+                try compTrack.insertTimeRange(sourceRange, of: sourceTrack, at: at)
+            } catch {
+                Log.preview.error("ramped insert failed clipId=\(clip.id) segment=\(segment.timelineStart)-\(segment.timelineEnd): \(error.localizedDescription)")
+                if at > clipStart { compTrack.removeTimeRange(CMTimeRange(start: clipStart, end: at)) }
+                return false
+            }
+            compTrack.scaleTimeRange(CMTimeRange(start: at, duration: sourceRange.duration), toDuration: target)
+            insertedAny = true
+        }
+        return insertedAny
     }
 
     private static func insertBlackBackground(

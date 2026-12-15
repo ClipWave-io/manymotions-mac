@@ -93,6 +93,11 @@ final class EditorViewModel {
     var denoiseInFlight: Set<String> = []
     var denoiseFailed: Set<String> = []
     var denoiseBaked: Set<String> = []
+    // MARK: - Smooth slow motion renders (session-scoped, keyed by mediaRef)
+
+    var smoothSlowMotionRendering: Set<String> = []
+    var smoothSlowMotionReady: Set<String> = []
+    var smoothSlowMotionFailures: [String: String] = [:]
     var speechAnalyzingCount: Int = 0
     var speakerRegistry: [SpeakerRegistryEntry] = []
     var multicamGroups: [MulticamSource] = [] {
@@ -525,6 +530,7 @@ final class EditorViewModel {
         selectedTimelineMarkerIds.formIntersection(timeline.markers.map(\.id))
         guard undo.isRegistrationEnabled else { return }
         enhancePendingDenoises()
+        renderPendingSmoothSlowMotion()
         pendingRebuildTask?.cancel()
         pendingRebuildTask = nil
         if isPlaying {

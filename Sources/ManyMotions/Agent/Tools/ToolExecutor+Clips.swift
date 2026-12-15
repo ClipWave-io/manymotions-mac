@@ -897,12 +897,12 @@ extension ToolExecutor {
             if !clip.supportsRetiming {
                 changed.append("speed skipped (nested timelines don't support retiming)")
             } else {
-                if durationFrames == nil, v > 0 {
-                    let sourceConsumed = Double(clip.durationFrames) * clip.speed
-                    clip.setDuration(max(1, safeInt((sourceConsumed / v).rounded()) ?? clip.durationFrames))
+                let sourceConsumed = Double(clip.durationFrames) * clip.speed
+                clip.setAverageSpeed(v)
+                if durationFrames == nil {
+                    clip.setDuration(max(1, safeInt((sourceConsumed / clip.speed).rounded()) ?? clip.durationFrames))
                     changed.append("durationFrames")
                 }
-                clip.speed = v
                 changed.append("speed")
             }
         }
