@@ -271,7 +271,7 @@ struct CompositorTextLayerTests {
         let frame = try await CompositorRenderTests.render(timeline, frame: 15, renderSize: Self.size)
         let rect = CGRect(x: -16, y: 45, width: 192, height: 36)
         let center = CGPoint(x: rect.midX, y: rect.midY)
-        let corners = TextTiltGeometry.corners(
+        let corners = TiltGeometry.corners(
             of: rect,
             around: center,
             transform: text.transform,
@@ -299,7 +299,7 @@ struct CompositorTextLayerTests {
 
     @Test func oversizedTiltKeepsAValidProjectedQuad() {
         let center = CGPoint(x: 160, y: 90)
-        let corners = TextTiltGeometry.corners(
+        let corners = TiltGeometry.corners(
             of: CGRect(x: -1_120, y: -270, width: 2_560, height: 720),
             around: center,
             transform: Transform(width: 8, height: 4, rotationX: 75, rotationY: 89),

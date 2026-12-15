@@ -34,7 +34,7 @@ enum PreviewHitTester {
         let transform = clip.transformAt(frame: frame)
         let rect = clipFrame(transform, videoRect: videoRect)
         guard rect.width > 0, rect.height > 0 else { return false }
-        return TextTiltGeometry.corners(
+        return TiltGeometry.corners(
             of: rect,
             around: CGPoint(x: rect.midX, y: rect.midY),
             transform: transform,
@@ -47,6 +47,20 @@ enum PreviewHitTester {
         let rect = clipFrame(t, videoRect: videoRect)
         guard rect.width > 0, rect.height > 0 else { return false }
         let crop = clip.cropAt(frame: frame)
+        if t.hasTiltRotation {
+            let visible = CGRect(
+                x: rect.minX + crop.left * rect.width,
+                y: rect.minY + crop.top * rect.height,
+                width: rect.width * crop.visibleWidthFraction,
+                height: rect.height * crop.visibleHeightFraction
+            )
+            return TiltGeometry.corners(
+                of: visible,
+                around: CGPoint(x: rect.midX, y: rect.midY),
+                transform: t,
+                canvasSize: videoRect.size
+            ).contains(point)
+        }
 
         // Move the point into the clip's unrotated local space (origin at clip center).
         let center = CGPoint(x: rect.midX, y: rect.midY)

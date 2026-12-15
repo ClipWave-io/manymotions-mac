@@ -201,6 +201,8 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
     var positionTrack: KeyframeTrack<AnimPair>?
     var scaleTrack: KeyframeTrack<AnimPair>?
     var rotationTrack: KeyframeTrack<Double>?
+    /// Perspective tilt in degrees: a = X axis, b = Y axis.
+    var tiltTrack: KeyframeTrack<AnimPair>?
     var cropTrack: KeyframeTrack<Crop>?
     var volumeTrack: KeyframeTrack<Double>?
 
@@ -216,7 +218,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         case opacity, transform, crop, edgeRounding, edgeSoftness
         case linkGroupId, captionGroupId, multicamGroupId, textContent, textStyle, textAnimation, wordTimings
         case textFillMode
-        case opacityTrack, positionTrack, scaleTrack, rotationTrack, cropTrack, volumeTrack
+        case opacityTrack, positionTrack, scaleTrack, rotationTrack, tiltTrack, cropTrack, volumeTrack
         case effects, blendMode
     }
 
@@ -247,6 +249,14 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
 
     func rotationAt(frame: Int) -> Double {
         rotationTrack?.sample(at: keyframeOffset(forFrame: frame), fallback: transform.rotation) ?? transform.rotation
+    }
+
+    /// Perspective tilt in degrees at `frame`, clamped to the supported range.
+    func tiltAt(frame: Int) -> (x: Double, y: Double) {
+        let fallback = AnimPair(a: transform.rotationX, b: transform.rotationY)
+        let tilt = tiltTrack?.sample(at: keyframeOffset(forFrame: frame), fallback: fallback) ?? fallback
+        let range = Transform.tiltRotationRange
+        return (min(range.upperBound, max(range.lowerBound, tilt.a)), min(range.upperBound, max(range.lowerBound, tilt.b)))
     }
 
     /// Sampled topLeft (normalized canvas space) at `frame`
@@ -301,6 +311,9 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         t.width = sz.width
         t.height = sz.height
         t.rotation = rotationAt(frame: frame)
+        let tilt = tiltAt(frame: frame)
+        t.rotationX = tilt.x
+        t.rotationY = tilt.y
         return t
     }
 
@@ -308,6 +321,7 @@ struct Clip: Codable, Sendable, Equatable, Identifiable {
         (positionTrack?.isActive ?? false)
             || (scaleTrack?.isActive ?? false)
             || (rotationTrack?.isActive ?? false)
+            || (tiltTrack?.isActive ?? false)
     }
 
     func cropAt(frame: Int) -> Crop {
@@ -405,6 +419,7 @@ extension Clip {
         positionTrack = clampedKeyframeTrack(positionTrack)
         scaleTrack = clampedKeyframeTrack(scaleTrack)
         rotationTrack = clampedKeyframeTrack(rotationTrack)
+        tiltTrack = clampedKeyframeTrack(tiltTrack)
         cropTrack = clampedKeyframeTrack(cropTrack)
         volumeTrack = clampedKeyframeTrack(volumeTrack)
         setBlurKeyframeTrack(clampedKeyframeTrack(blurKeyframeTrack))
@@ -415,6 +430,7 @@ extension Clip {
         positionTrack = rescaledKeyframeTrack(positionTrack, by: scale)
         scaleTrack = rescaledKeyframeTrack(scaleTrack, by: scale)
         rotationTrack = rescaledKeyframeTrack(rotationTrack, by: scale)
+        tiltTrack = rescaledKeyframeTrack(tiltTrack, by: scale)
         cropTrack = rescaledKeyframeTrack(cropTrack, by: scale)
         volumeTrack = rescaledKeyframeTrack(volumeTrack, by: scale)
         setBlurKeyframeTrack(rescaledKeyframeTrack(blurKeyframeTrack, by: scale))
@@ -541,6 +557,7 @@ extension Clip {
             positionTrack: try? c.decode(KeyframeTrack<AnimPair>.self, forKey: .positionTrack),
             scaleTrack: try? c.decode(KeyframeTrack<AnimPair>.self, forKey: .scaleTrack),
             rotationTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .rotationTrack),
+            tiltTrack: try? c.decode(KeyframeTrack<AnimPair>.self, forKey: .tiltTrack),
             cropTrack: try? c.decode(KeyframeTrack<Crop>.self, forKey: .cropTrack),
             volumeTrack: try? c.decode(KeyframeTrack<Double>.self, forKey: .volumeTrack),
             effects: try? c.decode([Effect].self, forKey: .effects),

@@ -64,6 +64,7 @@ struct ParsedTextStylePatch {
     let isOverlined: Bool?
     let tracking: Double?
     let lineSpacing: Double?
+    let curve: Double?
     let fontCase: TextStyle.FontCase?
     let color: TextStyle.RGBA?
     let alignment: TextStyle.Alignment?
@@ -76,7 +77,7 @@ struct ParsedTextStylePatch {
         fontName != nil || fontSize != nil || widthScale != nil || heightScale != nil
             || isBold != nil || isItalic != nil
             || isUnderlined != nil || isStruckThrough != nil || isOverlined != nil
-            || tracking != nil || lineSpacing != nil || fontCase != nil
+            || tracking != nil || lineSpacing != nil || curve != nil || fontCase != nil
             || color != nil || alignment != nil || outline?.hasAnyField == true
             || shadow?.hasAnyField == true || background?.hasAnyField == true || blur != nil
     }
@@ -84,7 +85,7 @@ struct ParsedTextStylePatch {
     var affectsLayout: Bool {
         fontName != nil || fontSize != nil || widthScale != nil || heightScale != nil
             || isBold != nil || isItalic != nil
-            || tracking != nil || lineSpacing != nil || fontCase != nil
+            || tracking != nil || lineSpacing != nil || curve != nil || fontCase != nil
             || outline?.affectsLayout == true || shadow?.affectsLayout == true
             || background?.affectsLayout == true
     }
@@ -138,7 +139,7 @@ extension ToolExecutor {
             allowed: [
                 "fontName", "fontSize", "widthScale", "heightScale",
                 "bold", "italic", "underline", "strikethrough", "overline",
-                "tracking", "lineSpacing", "fontCase",
+                "tracking", "lineSpacing", "curve", "fontCase",
                 "color", "alignment", "outline", "shadow", "background", "blur",
             ],
             path: path
@@ -160,6 +161,7 @@ extension ToolExecutor {
             isOverlined: try optionalBool(args, key: "overline", path: path),
             tracking: try optionalNumber(args, key: "tracking", path: path, range: -20...100),
             lineSpacing: try optionalNumber(args, key: "lineSpacing", path: path, range: -100...300),
+            curve: try optionalNumber(args, key: "curve", path: path, range: TextStyle.curveRange),
             fontCase: try parseFontCase(args, path: path),
             color: try optionalColor(args, key: "color", path: path)?.value,
             alignment: try parseTextAlignment(args, path: path),
@@ -320,6 +322,7 @@ extension ToolExecutor {
         if let o = patch.isOverlined { style.isOverlined = o }
         if let t = patch.tracking { style.tracking = t }
         if let l = patch.lineSpacing { style.lineSpacing = l }
+        if let c = patch.curve { style.curve = c }
         if let f = patch.fontCase { style.fontCase = f }
         if let c = patch.color { style.color = c }
         if let a = patch.alignment { style.alignment = a }

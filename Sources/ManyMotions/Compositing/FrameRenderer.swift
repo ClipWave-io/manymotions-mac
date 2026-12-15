@@ -317,12 +317,18 @@ enum FrameRenderer {
         )
 
         let t = clip.transformAt(frame: frame)
+        // Tilted layers place flat, then one projection applies tilt and Z rotation together.
+        var placement = t
+        if t.hasTiltRotation { placement.rotation = 0 }
         let av = layer.preferredTransform.concatenating(
-            CompositionBuilder.affineTransform(for: t, natSize: layer.natSize, renderSize: renderSize)
+            CompositionBuilder.affineTransform(for: placement, natSize: layer.natSize, renderSize: renderSize)
         )
         // Conjugate the AV top-left-origin mapping into CI's bottom-left space.
         let ci = flipY(srcHeight).concatenating(av).concatenating(flipY(renderSize.height))
         image = image.transformed(by: ci)
+        if t.hasTiltRotation {
+            image = tiltedImage(image, transform: t, renderSize: renderSize)
+        }
         image = image.premultiplyingAlpha()
 
         if bakeOpacity, alpha < 1 {
@@ -423,7 +429,7 @@ enum FrameRenderer {
     ) -> CIImage {
         let transform = clip.transformAt(frame: frame)
         if transform.hasTiltRotation {
-            return tiltedTextImage(image, transform: transform, renderSize: renderSize)
+            return tiltedImage(image, transform: transform, renderSize: renderSize)
         }
 
         let rotation = CompositionBuilder.canvasRotationTransform(for: transform, renderSize: renderSize)
@@ -435,7 +441,7 @@ enum FrameRenderer {
     }
 
     /// Projects the raster's actual extent, so glyphs drawn off canvas can tilt back into frame.
-    private static func tiltedTextImage(
+    private static func tiltedImage(
         _ image: CIImage,
         transform: Transform,
         renderSize: CGSize
@@ -446,7 +452,7 @@ enum FrameRenderer {
         guard !source.extent.isEmpty else { return image }
 
         let flip = flipY(renderSize.height)
-        let corners = TextTiltGeometry.corners(
+        let corners = TiltGeometry.corners(
             of: source.extent.applying(flip),
             around: CGPoint(
                 x: transform.centerX * renderSize.width,

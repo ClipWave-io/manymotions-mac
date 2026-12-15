@@ -150,6 +150,9 @@ extension EditorViewModel {
                 clip.upsertKeyframe(in: \.scaleTrack, frame: f, value: AnimPair(a: sz.width, b: sz.height))
             case .rotation:
                 clip.upsertKeyframe(in: \.rotationTrack, frame: f, value: clip.rotationAt(frame: f))
+            case .tilt:
+                let tilt = clip.tiltAt(frame: f)
+                clip.upsertKeyframe(in: \.tiltTrack, frame: f, value: AnimPair(a: tilt.x, b: tilt.y))
             case .crop:
                 clip.upsertKeyframe(in: \.cropTrack, frame: f, value: clip.cropAt(frame: f))
             case .blur:
@@ -239,6 +242,30 @@ extension EditorViewModel {
             clip.upsertKeyframe(in: \.rotationTrack, frame: activeFrame, value: valueDeg)
         } else {
             clip.transform.rotation = valueDeg
+        }
+    }
+
+    func applyTilt(clipIds: [String], x: Double?, y: Double?) {
+        applyClipProperties(clipIds: clipIds) { self.writeTilt(into: &$0, x: x, y: y) }
+    }
+
+    func commitTilt(clipIds: [String], x: Double?, y: Double?) {
+        commitClipProperties(clipIds: clipIds, actionName: "Change Tilt") {
+            self.writeTilt(into: &$0, x: x, y: y)
+        }
+    }
+
+    private func writeTilt(into clip: inout Clip, x: Double?, y: Double?) {
+        let range = Transform.tiltRotationRange
+        let current = clip.tiltAt(frame: activeFrame)
+        let newX = min(range.upperBound, max(range.lowerBound, x ?? current.x))
+        let newY = min(range.upperBound, max(range.lowerBound, y ?? current.y))
+        if clip.tiltTrack?.isActive == true {
+            guard clip.contains(timelineFrame: activeFrame) else { return }
+            clip.upsertKeyframe(in: \.tiltTrack, frame: activeFrame, value: AnimPair(a: newX, b: newY))
+        } else {
+            clip.transform.rotationX = newX
+            clip.transform.rotationY = newY
         }
     }
 

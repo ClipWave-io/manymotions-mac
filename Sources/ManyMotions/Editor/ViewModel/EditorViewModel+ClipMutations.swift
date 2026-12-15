@@ -177,6 +177,7 @@ extension EditorViewModel {
         (left.positionTrack, right.positionTrack) = splitKeyframeTrack(clip.positionTrack, at: splitOffset, fallback: AnimPair(a: 0, b: 0))
         (left.scaleTrack,    right.scaleTrack)    = splitKeyframeTrack(clip.scaleTrack,    at: splitOffset, fallback: AnimPair(a: 1, b: 1))
         (left.rotationTrack, right.rotationTrack) = splitKeyframeTrack(clip.rotationTrack, at: splitOffset, fallback: 0)
+        (left.tiltTrack,     right.tiltTrack)     = splitKeyframeTrack(clip.tiltTrack,     at: splitOffset, fallback: AnimPair(a: clip.transform.rotationX, b: clip.transform.rotationY))
         (left.cropTrack,     right.cropTrack)     = splitKeyframeTrack(clip.cropTrack,     at: splitOffset, fallback: clip.crop)
         let blurTracks = splitKeyframeTrack(
             clip.blurKeyframeTrack,

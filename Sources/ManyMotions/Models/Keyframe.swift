@@ -114,7 +114,7 @@ extension Crop: KeyframeInterpolatable {
 
 /// Identifies which clip property an inspector lane / stamp button drives.
 enum AnimatableProperty: String, CaseIterable, Sendable {
-    case opacity, position, scale, rotation, crop, blur, volume
+    case opacity, position, scale, rotation, tilt, crop, blur, volume
 
     var displayName: String {
         switch self {
@@ -122,6 +122,7 @@ enum AnimatableProperty: String, CaseIterable, Sendable {
         case .position: "Position"
         case .scale:    "Scale"
         case .rotation: "Rotation"
+        case .tilt:     "Tilt"
         case .crop:     "Crop"
         case .blur:     "Blur"
         case .volume:   "Volume"
@@ -129,7 +130,7 @@ enum AnimatableProperty: String, CaseIterable, Sendable {
     }
 
     static let visualLaneOrder: [AnimatableProperty] = [
-        .position, .scale, .rotation, .opacity, .blur, .crop,
+        .position, .scale, .rotation, .tilt, .opacity, .blur, .crop,
     ]
 
     static func lanes(for track: Track) -> [AnimatableProperty] {
@@ -147,7 +148,7 @@ extension Clip {
         switch property {
         case .volume:
             return mediaType == .audio
-        case .position, .rotation, .opacity, .blur:
+        case .position, .rotation, .tilt, .opacity, .blur:
             return mediaType.isVisual
         case .scale:
             switch mediaType {
@@ -172,6 +173,7 @@ extension Clip {
         case .position: positionTrack?.isActive == true
         case .scale: scaleTrack?.isActive == true
         case .rotation: rotationTrack?.isActive == true
+        case .tilt: tiltTrack?.isActive == true
         case .crop: cropTrack?.isActive == true
         case .blur: blurKeyframeTrack?.isActive == true
         case .volume: volumeTrack?.isActive == true
@@ -194,6 +196,7 @@ extension Clip {
         case .position: offsets = positionTrack?.keyframes.map(\.frame) ?? []
         case .scale:    offsets = scaleTrack?.keyframes.map(\.frame) ?? []
         case .rotation: offsets = rotationTrack?.keyframes.map(\.frame) ?? []
+        case .tilt:     offsets = tiltTrack?.keyframes.map(\.frame) ?? []
         case .crop:     offsets = cropTrack?.keyframes.map(\.frame) ?? []
         case .blur:     offsets = blurKeyframeTrack?.keyframes.map(\.frame) ?? []
         case .volume:   offsets = volumeTrack?.keyframes.map(\.frame) ?? []
@@ -212,6 +215,7 @@ extension Clip {
         case .position: frames = positionTrack?.frames(in: offsets) ?? []
         case .scale: frames = scaleTrack?.frames(in: offsets) ?? []
         case .rotation: frames = rotationTrack?.frames(in: offsets) ?? []
+        case .tilt: frames = tiltTrack?.frames(in: offsets) ?? []
         case .crop: frames = cropTrack?.frames(in: offsets) ?? []
         case .blur: frames = blurKeyframeTrack?.frames(in: offsets) ?? []
         case .volume: frames = volumeTrack?.frames(in: offsets) ?? []
@@ -226,6 +230,7 @@ extension Clip {
         case .position: return positionTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
         case .scale:    return scaleTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
         case .rotation: return rotationTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
+        case .tilt:     return tiltTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
         case .crop:     return cropTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
         case .blur:     return blurKeyframeTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
         case .volume:   return volumeTrack?.keyframes.first(where: { $0.frame == o })?.interpolationOut
@@ -258,6 +263,9 @@ extension Clip {
         case .rotation:
             rotationTrack?.remove(at: o)
             if rotationTrack?.keyframes.isEmpty == true { rotationTrack = nil }
+        case .tilt:
+            tiltTrack?.remove(at: o)
+            if tiltTrack?.keyframes.isEmpty == true { tiltTrack = nil }
         case .crop:
             cropTrack?.remove(at: o)
             if cropTrack?.keyframes.isEmpty == true { cropTrack = nil }
@@ -290,6 +298,10 @@ extension Clip {
             if let i = rotationTrack?.keyframes.firstIndex(where: { $0.frame == o }) {
                 rotationTrack?.keyframes[i].interpolationOut = interpolation
             }
+        case .tilt:
+            if let i = tiltTrack?.keyframes.firstIndex(where: { $0.frame == o }) {
+                tiltTrack?.keyframes[i].interpolationOut = interpolation
+            }
         case .crop:
             if let i = cropTrack?.keyframes.firstIndex(where: { $0.frame == o }) {
                 cropTrack?.keyframes[i].interpolationOut = interpolation
@@ -314,6 +326,7 @@ extension Clip {
         case .position: positionTrack?.move(from: fromO, to: toO)
         case .scale:    scaleTrack?.move(from: fromO, to: toO)
         case .rotation: rotationTrack?.move(from: fromO, to: toO)
+        case .tilt:     tiltTrack?.move(from: fromO, to: toO)
         case .crop:     cropTrack?.move(from: fromO, to: toO)
         case .blur:
             var track = blurKeyframeTrack

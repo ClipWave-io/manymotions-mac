@@ -44,6 +44,8 @@ struct KeyframePropertyValueFields: View {
             switch property {
             case .position:
                 positionFields
+            case .tilt:
+                tiltFields
             case .opacity, .rotation, .scale, .blur, .volume:
                 scalarField
             case .crop:
@@ -104,6 +106,47 @@ struct KeyframePropertyValueFields: View {
             onInteractionEnd: endInteraction
         ) {
             writePosition($0, axis: axis, commit: true)
+        }
+    }
+
+    private var tiltFields: some View {
+        let frame = editor.activeFrame
+        let x = sharedClipValue(clips) { $0.tiltAt(frame: frame).x }
+        let y = sharedClipValue(clips) { $0.tiltAt(frame: frame).y }
+        return HStack(spacing: style.positionSpacing) {
+            tiltField(label: "X", value: x, axis: .horizontal)
+            tiltField(label: "Y", value: y, axis: .vertical)
+        }
+        .fixedSize()
+    }
+
+    private func tiltField(label: String, value: Double?, axis: PositionAxis) -> some View {
+        ScrubbableNumberField(
+            value: value,
+            range: Transform.tiltRotationRange,
+            format: "%.0f",
+            valueSuffix: "°",
+            fieldWidth: style.positionWidth,
+            fieldHeight: style.fieldHeight,
+            valueFontSize: style.valueFontSize,
+            trailingLabel: label,
+            trailingLabelFontSize: style.positionLabelFontSize,
+            onChanged: { writeTilt($0, axis: axis, commit: false) },
+            onInteractionStart: beginInteraction,
+            onInteractionEnd: endInteraction
+        ) {
+            writeTilt($0, axis: axis, commit: true)
+        }
+    }
+
+    private func writeTilt(_ value: Double, axis: PositionAxis, commit: Bool) {
+        guard let clipIds = resolvedInteractionClipIds(commit: commit, actionName: "Change Tilt") else { return }
+        let x = axis == .horizontal ? value : nil
+        let y = axis == .vertical ? value : nil
+        if commit {
+            editor.commitTilt(clipIds: clipIds, x: x, y: y)
+        } else {
+            editor.applyTilt(clipIds: clipIds, x: x, y: y)
         }
     }
 
@@ -243,7 +286,7 @@ struct KeyframePropertyValueFields: View {
         case .volume:
             clip.liveVolumeKfDb(at: editor.activeFrame)
                 ?? VolumeScale.dbFromLinear(clip.volume)
-        case .position, .crop:
+        case .position, .tilt, .crop:
             0
         }
     }
@@ -265,7 +308,7 @@ struct KeyframePropertyValueFields: View {
                 VolumeScale.floorDb...VolumeScale.ceilingDb,
                 1, "%.1f", style.volumeSuffix, 0.3, "Change Volume"
             )
-        case .position, .crop:
+        case .position, .tilt, .crop:
             (0...1, 1, "%.0f", "", 1, "Change Clip Property")
         }
     }
@@ -291,7 +334,7 @@ struct KeyframePropertyValueFields: View {
             } else {
                 clipIds.forEach { setScalar(value, for: $0, commit: false) }
             }
-        case .position, .crop:
+        case .position, .tilt, .crop:
             break
         }
     }
@@ -316,7 +359,7 @@ struct KeyframePropertyValueFields: View {
         case (.blur, true): editor.commitBlur(clipIds: [clipId], radius: value)
         case (.volume, false): editor.applyVolume(clipId: clipId, valueDb: value)
         case (.volume, true): editor.commitVolume(clipId: clipId, valueDb: value)
-        case (.position, _), (.rotation, _), (.crop, _): break
+        case (.position, _), (.rotation, _), (.tilt, _), (.crop, _): break
         }
     }
 

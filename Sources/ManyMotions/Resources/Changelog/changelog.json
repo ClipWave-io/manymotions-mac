@@ -9,7 +9,9 @@
           "heading": "New",
           "items": [
             "Speed ramps: shape a clip's speed with points in the inspector, or start from presets (Ramp In, Ramp Out, Bullet Time, Montage, Hero, Speed Up, Slow Down). Playback, export, and the Agent share one speed curve.",
-            "Smooth Slow Motion renders interpolated in-between frames on Apple silicon so slowed footage plays smoothly."
+            "Smooth Slow Motion renders interpolated in-between frames on Apple silicon so slowed footage plays smoothly.",
+            "Curved text: bend titles into an arch or a dip with the Curve control.",
+            "X/Y tilt for video, image, and nested-timeline clips, with keyframes. Text tilt is now keyframeable too."
           ]
         }
       ]

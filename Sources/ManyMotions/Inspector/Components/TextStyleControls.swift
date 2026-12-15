@@ -116,6 +116,13 @@ struct TextStyleControls<AfterAlignment: View, AfterColor: View>: View {
                     fitToContent: true,
                     keyPath: \.lineSpacing
                 )
+                numberRow(
+                    label: L10n.string("Curve"),
+                    range: TextStyle.curveRange,
+                    format: "%.0f",
+                    suffix: "%",
+                    keyPath: \.curve
+                )
                 fontCaseRow
                 alignmentRow
                 afterAlignment()

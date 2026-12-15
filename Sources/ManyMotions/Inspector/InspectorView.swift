@@ -579,6 +579,7 @@ struct InspectorView: View {
                     clip.positionTrack = nil
                     clip.scaleTrack = nil
                     clip.rotationTrack = nil
+                    clip.tiltTrack = nil
                     clip.fadeInFrames = 0
                     clip.fadeOutFrames = 0
                     clip.fadeInInterpolation = .linear
@@ -626,6 +627,18 @@ struct InspectorView: View {
                     commitPropertiesToClips(clips, actionName: "Reset Rotation") { clip in
                         clip.transform.rotation = Transform().rotation
                         clip.rotationTrack = nil
+                    }
+                }
+            )
+            animatableRow(
+                label: L10n.string("Tilt"),
+                clips: clips,
+                property: .tilt,
+                onReset: {
+                    commitPropertiesToClips(clips, actionName: "Reset Tilt") { clip in
+                        clip.transform.rotationX = 0
+                        clip.transform.rotationY = 0
+                        clip.tiltTrack = nil
                     }
                 }
             )

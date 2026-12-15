@@ -4,6 +4,7 @@ import SwiftUI
 
 struct TextStyle: Codable, Sendable, Equatable, Hashable {
     static let axisScaleRange = 0.1...10.0
+    static let curveRange = -100.0...100.0
 
     var fontName: String = "Helvetica"
     var fontSize: Double = 96
@@ -12,6 +13,8 @@ struct TextStyle: Codable, Sendable, Equatable, Hashable {
     var heightScale: Double = 1.0
     var tracking: Double = 0
     var lineSpacing: Double = 0
+    /// Bends each line along an arc: +100 arches into a half circle, −100 dips into one.
+    var curve: Double = 0
     var fontCase: FontCase = .mixed
     var isBold: Bool = false
     var isItalic: Bool = false
@@ -148,7 +151,7 @@ struct TextStyle: Codable, Sendable, Equatable, Hashable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case fontName, fontSize, fontScale, widthScale, heightScale, tracking, lineSpacing, fontCase
+        case fontName, fontSize, fontScale, widthScale, heightScale, tracking, lineSpacing, curve, fontCase
         case isBold, isItalic, isUnderlined, isStruckThrough, isOverlined
         case color, alignment, blur, shadow, background, border
     }
@@ -174,6 +177,7 @@ extension TextStyle {
             heightScale: (try? c.decode(Double.self, forKey: .heightScale)) ?? defaults.heightScale,
             tracking: (try? c.decode(Double.self, forKey: .tracking)) ?? defaults.tracking,
             lineSpacing: (try? c.decode(Double.self, forKey: .lineSpacing)) ?? defaults.lineSpacing,
+            curve: (try? c.decode(Double.self, forKey: .curve)).map { min(Self.curveRange.upperBound, max(Self.curveRange.lowerBound, $0)) } ?? defaults.curve,
             fontCase: (try? c.decode(FontCase.self, forKey: .fontCase)) ?? defaults.fontCase,
             isBold: (try? c.decode(Bool.self, forKey: .isBold)) ?? inferredTraits.contains(.traitBold),
             isItalic: (try? c.decode(Bool.self, forKey: .isItalic)) ?? inferredTraits.contains(.traitItalic),

@@ -1,6 +1,6 @@
 import CoreGraphics
 
-struct TextTiltCorners {
+struct TiltCorners {
     let topLeft: CGPoint
     let topRight: CGPoint
     let bottomRight: CGPoint
@@ -24,20 +24,20 @@ struct TextTiltCorners {
 }
 
 /// Projective X/Y tilt plus Z rotation, in top-left canvas coordinates.
-enum TextTiltGeometry {
+enum TiltGeometry {
     static func corners(
         of rect: CGRect,
         around pivot: CGPoint,
         transform: Transform,
         canvasSize: CGSize
-    ) -> TextTiltCorners {
+    ) -> TiltCorners {
         let (sinX, cosX) = sinCos(transform.rotationX)
         let (sinY, cosY) = sinCos(transform.rotationY)
         let (sinZ, cosZ) = sinCos(transform.rotation)
 
         let canvasExtent = max(canvasSize.width, canvasSize.height)
         guard canvasExtent.isFinite, canvasExtent > 0 else {
-            return TextTiltCorners(
+            return TiltCorners(
                 topLeft: CGPoint(x: rect.minX, y: rect.minY),
                 topRight: CGPoint(x: rect.maxX, y: rect.minY),
                 bottomRight: CGPoint(x: rect.maxX, y: rect.maxY),
@@ -73,7 +73,7 @@ enum TextTiltGeometry {
             )
         }
 
-        return TextTiltCorners(
+        return TiltCorners(
             topLeft: project(CGPoint(x: rect.minX, y: rect.minY)),
             topRight: project(CGPoint(x: rect.maxX, y: rect.minY)),
             bottomRight: project(CGPoint(x: rect.maxX, y: rect.maxY)),

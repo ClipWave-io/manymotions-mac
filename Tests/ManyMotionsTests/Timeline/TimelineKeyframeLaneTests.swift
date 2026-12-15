@@ -36,7 +36,7 @@ struct TimelineKeyframeLaneTests {
         ])
 
         #expect(AnimatableProperty.lanes(for: track) == [
-            .position, .scale, .rotation, .opacity, .blur, .crop,
+            .position, .scale, .rotation, .tilt, .opacity, .blur, .crop,
         ])
     }
 
@@ -49,7 +49,7 @@ struct TimelineKeyframeLaneTests {
         ])
 
         #expect(AnimatableProperty.lanes(for: textTrack) == [
-            .position, .scale, .rotation, .opacity, .blur,
+            .position, .scale, .rotation, .tilt, .opacity, .blur,
         ])
         #expect(AnimatableProperty.lanes(for: audioTrack).isEmpty)
     }

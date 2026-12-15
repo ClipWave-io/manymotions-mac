@@ -14,7 +14,7 @@ struct TransformOverlayView: View {
                 let xform = clip.transformAt(frame: editor.activeFrame)
                 let clipRect = clipFrame(xform, videoRect: videoRect)
 
-                if clip.mediaType == .text && xform.hasTiltRotation {
+                if xform.hasTiltRotation {
                     tiltOverlay(clip: clip, transform: xform, clipRect: clipRect, videoRect: videoRect)
                 } else {
                     boxOverlay(clip: clip, clipRect: clipRect, rotation: xform.rotation, videoRect: videoRect)
@@ -78,7 +78,7 @@ struct TransformOverlayView: View {
         clipRect: CGRect,
         videoRect: CGRect
     ) -> some View {
-        let corners = TextTiltGeometry.corners(
+        let corners = TiltGeometry.corners(
             of: clipRect,
             around: CGPoint(x: clipRect.midX, y: clipRect.midY),
             transform: transform,
@@ -354,7 +354,7 @@ struct TransformOverlayView: View {
             }
         }
 
-        func point(in corners: TextTiltCorners) -> CGPoint {
+        func point(in corners: TiltCorners) -> CGPoint {
             switch self {
             case .topLeft: corners.topLeft
             case .topRight: corners.topRight

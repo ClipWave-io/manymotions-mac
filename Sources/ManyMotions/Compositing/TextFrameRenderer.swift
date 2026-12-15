@@ -47,8 +47,12 @@ enum TextFrameRenderer {
         // Static text is frame-independent; entrance animation reuses it under a CI transform.
         let base = cachedImage(content: content, style: style, boxes: boxes, raster: raster,
                                renderSize: renderSize) { ctx in
-            let textFrame = drawText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
-            drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
+            if style.curve != 0 {
+                drawCurvedText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
+            } else {
+                let textFrame = drawText(ctx, content: content, style: style, fontSize: fontSize, box: boxes.text)
+                drawOverlines(ctx, frame: textFrame, style: style, fontSize: fontSize)
+            }
         }
         guard let base else { return nil }
         guard let anim, anim.isActive else { return base }
@@ -101,6 +105,10 @@ enum TextFrameRenderer {
         }
         if coversWordMotion {
             rect = rect.insetBy(dx: -fontSize, dy: -fontSize)
+        }
+        if style.curve != 0 {
+            // An arc never rises more than half its chord above or below the line.
+            rect = rect.insetBy(dx: -fontSize, dy: -(boxes.text.width * abs(style.curve) / 200 + fontSize))
         }
         if style.shadow.enabled {
             let blur = max(0, CGFloat(style.shadow.blur) * scale)
@@ -678,6 +686,70 @@ enum TextFrameRenderer {
         CTFrameDraw(fillFrame, ctx)
         ctx.endTransparencyLayer()
         return fillFrame
+    }
+
+    /// Lays each line out flat, then places every character along a circular arc centered on the line.
+    private static func drawCurvedText(
+        _ ctx: CGContext,
+        content: String,
+        style: TextStyle,
+        fontSize: CGFloat,
+        box: CGRect
+    ) {
+        let fillAttrs = style.attributes(size: fontSize)
+        let frame = TextLayout.frame(for: NSAttributedString(string: content, attributes: fillAttrs), in: box, verticallySizedFor: nil)
+        let bend = CGFloat(min(abs(style.curve), 100) / 100) * .pi
+        let sign: CGFloat = style.curve > 0 ? 1 : -1
+        let text = content as NSString
+        struct Placed { let range: NSRange; let point: CGPoint; let angle: CGFloat; let advance: CGFloat }
+        var placements: [Placed] = []
+        for (line, origin) in positionedLines(in: frame) {
+            let lineRange = CTLineGetStringRange(line)
+            let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line))
+            guard width > 0, bend > 0 else { continue }
+            let radius = width / bend
+            let pivot = CGPoint(x: origin.x + width / 2, y: origin.y - sign * radius)
+            var index = lineRange.location
+            let end = lineRange.location + lineRange.length
+            while index < end {
+                let range = text.rangeOfComposedCharacterSequence(at: index)
+                index = range.location + range.length
+                let startX = CTLineGetOffsetForStringIndex(line, range.location, nil)
+                let endX = CTLineGetOffsetForStringIndex(line, range.location + range.length, nil)
+                let advance = endX - startX
+                let angle = (startX + advance / 2 - width / 2) / radius
+                placements.append(Placed(
+                    range: range,
+                    point: CGPoint(x: pivot.x + radius * sin(angle), y: pivot.y + sign * radius * cos(angle)),
+                    angle: -sign * angle,
+                    advance: advance
+                ))
+            }
+        }
+
+        func drawPass(_ attrs: [NSAttributedString.Key: Any]) {
+            for placed in placements {
+                let glyphs = CTLineCreateWithAttributedString(
+                    NSAttributedString(string: text.substring(with: placed.range), attributes: attrs)
+                )
+                ctx.saveGState()
+                ctx.translateBy(x: placed.point.x, y: placed.point.y)
+                ctx.rotate(by: placed.angle)
+                ctx.textMatrix = .identity
+                ctx.textPosition = CGPoint(x: -placed.advance / 2, y: 0)
+                CTLineDraw(glyphs, ctx)
+                ctx.restoreGState()
+            }
+        }
+
+        guard style.drawsGlyphOutline else {
+            drawPass(fillAttrs)
+            return
+        }
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        drawUndercoat(ctx) { drawPass(style.outlineUndercoatAttributes(size: fontSize)) }
+        drawPass(fillAttrs)
+        ctx.endTransparencyLayer()
     }
 
     /// Core Text strokes honor context join state; round joins prevent miter spikes on pointed glyphs.

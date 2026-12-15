@@ -140,11 +140,13 @@ struct ParsedTransform: Decodable {
     var width: Double?
     var height: Double?
     var rotation: Double?
+    var rotationX: Double?
+    var rotationY: Double?
     var flipHorizontal: Bool?
     var flipVertical: Bool?
 
     static let allowedKeys: Set<String> = [
-        "centerX", "centerY", "width", "height", "rotation", "flipHorizontal", "flipVertical",
+        "centerX", "centerY", "width", "height", "rotation", "rotationX", "rotationY", "flipHorizontal", "flipVertical",
     ]
 
     var hasLayoutField: Bool {
@@ -152,7 +154,7 @@ struct ParsedTransform: Decodable {
     }
 
     var hasAnyField: Bool {
-        hasLayoutField || rotation != nil
+        hasLayoutField || rotation != nil || rotationX != nil || rotationY != nil
             || flipHorizontal != nil || flipVertical != nil
     }
 
@@ -162,6 +164,12 @@ struct ParsedTransform: Decodable {
         if let width { clip.transform.width = width }
         if let height { clip.transform.height = height }
         if let rotation { clip.transform.rotation = rotation; clip.rotationTrack = nil }
+        if rotationX != nil || rotationY != nil {
+            let tilt = clip.tiltAt(frame: clip.startFrame)
+            clip.transform.rotationX = rotationX ?? tilt.x
+            clip.transform.rotationY = rotationY ?? tilt.y
+            clip.tiltTrack = nil
+        }
         if let flipHorizontal { clip.transform.flipHorizontal = flipHorizontal }
         if let flipVertical { clip.transform.flipVertical = flipVertical }
     }
@@ -657,6 +665,16 @@ extension ToolExecutor {
         if let t = input.trimStartFrame, t < 0 {
             throw ToolError("trimStartFrame must be >= 0 (got \(t))")
         }
+        for (name, value) in [("transform.rotationX", input.transform?.rotationX), ("transform.rotationY", input.transform?.rotationY)] {
+            guard let value else { continue }
+            guard Transform.tiltRotationRange.contains(value) else {
+                throw ToolError("\(name) must be between \(Transform.tiltRotationRange.lowerBound) and \(Transform.tiltRotationRange.upperBound) degrees (got \(value))")
+            }
+        }
+        if input.transform?.rotationX != nil || input.transform?.rotationY != nil,
+           let audio = input.clipIds?.first(where: { editor.clipFor(id: $0)?.mediaType == .audio }) {
+            throw ToolError("transform tilt only applies to visual clips: \(audio)")
+        }
         if let t = input.trimEndFrame, t < 0 {
             throw ToolError("trimEndFrame must be >= 0 (got \(t))")
         }
@@ -752,6 +770,7 @@ extension ToolExecutor {
             return (input.volumeDb != nil && clip.volumeTrack != nil)
                 || (input.opacity != nil && clip.opacityTrack != nil)
                 || (input.transform?.rotation != nil && clip.rotationTrack != nil)
+                || ((input.transform?.rotationX != nil || input.transform?.rotationY != nil) && clip.tiltTrack != nil)
                 || (input.crop?.hasAnyField == true && clip.cropTrack != nil)
         }
         if !clearedKeyframes.isEmpty {
@@ -1016,7 +1035,7 @@ extension ToolExecutor {
     // MARK: set_keyframes
 
     private static let keyframePropertyNames: Set<String> = [
-        "volumeDb", "opacity", "rotation", "position", "scale", "crop", "blur",
+        "volumeDb", "opacity", "rotation", "tilt", "position", "scale", "crop", "blur",
     ]
 
     func setKeyframes(_ editor: EditorViewModel, _ args: [String: Any]) throws -> ToolResult {
@@ -1055,6 +1074,18 @@ extension ToolExecutor {
             let kfs = try Self.parseScalarKeyframes(rows, path: "keyframes")
             applyKeyframes = {
                 editor.commitClipProperty(clipId: input.clipId) { $0.rotationTrack = kfs.keyframes.isEmpty ? nil : kfs }
+            }
+        case "tilt":
+            guard targetClip.supportsKeyframes(for: .tilt) else {
+                throw ToolError("Clip \(input.clipId) does not support tilt keyframes.")
+            }
+            let kfs = try Self.parsePairKeyframes(rows, path: "keyframes")
+            let range = Transform.tiltRotationRange
+            if let bad = kfs.keyframes.first(where: { !range.contains($0.value.a) || !range.contains($0.value.b) }) {
+                throw ToolError("keyframes: tilt at frame \(bad.frame) must stay within \(range.lowerBound)…\(range.upperBound) degrees")
+            }
+            applyKeyframes = {
+                editor.commitClipProperty(clipId: input.clipId) { $0.tiltTrack = kfs.keyframes.isEmpty ? nil : kfs }
             }
         case "position":
             let kfs = try Self.parsePairKeyframes(rows, path: "keyframes")
