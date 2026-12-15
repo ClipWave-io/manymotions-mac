@@ -15,7 +15,12 @@ fileprivate struct ApplyLayoutInput: DecodableToolArgs {
     let startFrame: Int?
     let endFrame: Int?
     let fit: String?
-    static let allowedKeys: Set<String> = ["layout", "slots", "startFrame", "endFrame", "fit"]
+    let motion: String?
+    let direction: String?
+    let durationFrames: Int?
+    static let allowedKeys: Set<String> = [
+        "layout", "slots", "startFrame", "endFrame", "fit", "motion", "direction", "durationFrames", "projectId", "timelineId",
+    ]
 }
 
 extension ToolExecutor {
@@ -95,6 +100,20 @@ extension ToolExecutor {
             throw ToolError("apply_layout: don't mix 'mediaRef' and 'clipIds' — either place new clips (all mediaRef) or re-layout existing clips (all clipIds).")
         }
 
+        let motion = try input.motion.map { raw -> LayoutMotion in
+            guard let m = LayoutMotion(rawValue: raw) else { throw ToolError("motion must be slide, push, or overlay") }
+            return m
+        }
+        let edge = try input.direction.map { raw -> LayoutMotion.Edge in
+            guard let e = LayoutMotion.Edge(rawValue: raw) else { throw ToolError("direction must be left, right, top, or bottom") }
+            return e
+        } ?? LayoutMotion.defaultEdge(for: layout)
+        if motion != nil {
+            guard let frames = input.durationFrames, frames >= 1 else { throw ToolError("motion requires durationFrames >= 1") }
+            _ = frames
+        } else if input.durationFrames != nil || input.direction != nil {
+            throw ToolError("direction and durationFrames only apply with motion")
+        }
         let startFrame = input.startFrame ?? 0
         let duration = input.endFrame.map { $0 - (input.startFrame ?? 0) } ?? 0
         var assetBySlot: [String: MediaAsset] = [:]
@@ -166,16 +185,39 @@ extension ToolExecutor {
                 }
             }
 
+            let full = VideoLayout.full.slots[0].rect
+            let incoming = LayoutMotion.incomingSlots(layout, edge: edge)
+            let motionStart = layout.slots.compactMap { slot in
+                (clipsBySlot[slot.id] ?? []).compactMap { editor.clipFor(id: $0)?.startFrame }.min()
+            }.max() ?? startFrame
             for e in entries {
                 for cid in clipsBySlot[e.slot.id] ?? [] {
                     guard let clip = editor.clipFor(id: cid), let loc = editor.findClip(id: cid) else { continue }
                     let p = editor.layoutPlacement(for: clip, in: e.slot.rect, fit: fit, anchorX: e.anchor.x, anchorY: e.anchor.y)
+                    let filled = editor.layoutPlacement(for: clip, in: full, fit: .fill, anchorX: e.anchor.x, anchorY: e.anchor.y)
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].transform = p.transform
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].crop = p.crop
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].positionTrack = nil
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].scaleTrack = nil
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].rotationTrack = nil
                     editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].cropTrack = nil
+                    guard let motion, let frames = input.durationFrames, clip.contains(timelineFrame: motionStart) else { continue }
+                    let enters = incoming.contains(e.slot.id)
+                    let from: (transform: Transform, crop: Crop)?
+                    switch motion {
+                    case .overlay: from = enters ? (p.transform, p.crop) : nil
+                    case .slide: from = enters ? (LayoutMotion.offCanvas(p.transform, edge: edge), p.crop) : nil
+                    case .push:
+                        if layout.rawValue.hasPrefix("pip_") || layout == .full {
+                            from = enters ? (layout == .full ? LayoutMotion.offCanvas(p.transform, edge: edge) : filled.transform,
+                                             layout == .full ? p.crop : filled.crop) : nil
+                        } else {
+                            from = enters ? (LayoutMotion.offCanvas(p.transform, edge: edge), p.crop) : (filled.transform, filled.crop)
+                        }
+                    }
+                    guard let from else { continue }
+                    editor.timeline.tracks[loc.trackIndex].clips[loc.clipIndex].keyLayoutEntrance(
+                        from: from, offset: motionStart - clip.startFrame, duration: frames, fade: motion == .overlay)
                 }
             }
             slots = clipsBySlot

@@ -800,6 +800,9 @@ enum ToolDefinitions {
                         "enum": [LayoutFit.fill.rawValue, LayoutFit.fit.rawValue],
                         "description": "How each clip fills its slot. 'fill' (default) covers the slot and center-crops the source (no stretch). 'fit' letterboxes the whole source inside the slot.",
                     ],
+                    "motion": ["type": "string", "enum": LayoutMotion.allCases.map(\.rawValue), "description": "Animate into the layout (needs durationFrames). push (preferred): incoming slots travel in from direction while the kept slots compress from filling the frame; a PIP inset shrinks from full. slide: only incoming slots travel in (a PIP inset from off-canvas). overlay: incoming slots fade in. A single full clip swipes in from direction. Keys start at the first frame every slot shows content; later takes hold the finished layout. Results are ordinary keyframes."],
+                    "direction": ["type": "string", "enum": LayoutMotion.Edge.allCases.map(\.rawValue), "description": "Edge the incoming slots enter from (default right for side-by-side splits, bottom for stacks). If every slot touches that edge, the left/top slot stays."],
+                    "durationFrames": ["type": "integer", "minimum": 1, "description": "Length of the motion in project frames; required with motion."],
                 ],
                 required: ["layout", "slots"]
             )

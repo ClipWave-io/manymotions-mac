@@ -30,7 +30,7 @@ struct MCPTextAnimationTests {
             let properties = try #require(updateText.inputSchema.objectValue?["properties"]?.objectValue)
             let presets = try #require(properties["animation"]?.objectValue?["enum"]?.arrayValue)
 
-            for preset in ["fadeIn", "wordPop", "wordCycle"] {
+            for preset in ["wordCycle", "lineCycle"] {
                 #expect(!presets.contains(.string(preset)))
                 let result = try await client.callTool(name: "update_text", arguments: [
                     "clipIds": .array([.string(clip.id)]),

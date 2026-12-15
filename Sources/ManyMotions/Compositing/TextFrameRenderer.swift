@@ -28,13 +28,13 @@ enum TextFrameRenderer {
         let fontSize = CGFloat(style.fontSize) * (renderSize.height / TextLayout.referenceCanvasHeight)
         let anim = clip.textAnimation
         let wordMotion = anim?.isActive == true
-            && (anim?.preset.renderMode == .perWord || anim?.preset.renderMode == .perLetter)
+            && [.perWord, .perLetter, .perLine].contains(anim?.preset.renderMode)
         let raster = rasterBounds(style: style, boxes: boxes, fontSize: fontSize,
                                   renderSize: renderSize, coversWordMotion: wordMotion)
 
         if let anim, anim.isActive {
             switch anim.preset.renderMode {
-            case .perWord, .perLetter:
+            case .perWord, .perLetter, .perLine:
                 return renderPerWord(clip: clip, content: content, style: style, boxes: boxes, raster: raster,
                                      fontSize: fontSize, anim: anim, frame: frame, renderSize: renderSize)
             case .counting:
@@ -381,7 +381,12 @@ enum TextFrameRenderer {
         let layout = perWordLayout(clip: clip, content: content, style: style, boxes: boxes,
                                    raster: raster, fontSize: fontSize, renderSize: renderSize, letters: letters)
         let rel = frame - clip.startFrame
+        let lineOfToken = anim.preset.renderMode == .perLine ? lineIndices(layout) : nil
         let states = layout.timings.enumerated().map { index, timing in
+            if let lineOfToken {
+                let line = TextAnimator.lineTiming(index: lineOfToken[index], anim: anim)
+                return TextAnimator.lineState(anim, line: line, rel: rel, base: style.color)
+            }
             if letters {
                 return TextAnimator.letterState(anim, letter: timing, index: index, rel: rel, base: style.color)
             }
@@ -466,6 +471,17 @@ enum TextFrameRenderer {
         }
 
         func drawFillAndOverline(_ p: WordPlacement) {
+            if p.state.blur > 0.01 {
+                // Draw far off-raster and let a shadow carry the glyphs back blurred.
+                let away: CGFloat = 100_000
+                ctx.saveGState()
+                ctx.setShadow(offset: CGSize(width: -away * p.state.scale, height: 0), blur: p.state.blur * fontSize,
+                              color: cgColor(p.state.color))
+                ctx.textPosition = CGPoint(x: p.penX + away, y: p.penY)
+                CTLineDraw(p.fillLine, ctx)
+                ctx.restoreGState()
+                return
+            }
             ctx.textPosition = CGPoint(x: p.penX, y: p.penY)
             CTLineDraw(p.fillLine, ctx)
             if let sweep = p.sweepLine {
@@ -492,7 +508,7 @@ enum TextFrameRenderer {
         if placements.contains(where: { $0.undercoatLine != nil }) {
             drawUndercoat(ctx) {
                 for p in placements {
-                    guard let undercoat = p.undercoatLine else { continue }
+                    guard let undercoat = p.undercoatLine, p.state.blur <= 0.01 else { continue }
                     withWordState(p) {
                         ctx.textPosition = CGPoint(x: p.penX, y: p.penY)
                         CTLineDraw(undercoat, ctx)
@@ -755,6 +771,12 @@ enum TextFrameRenderer {
             result.append((r, ns.substring(with: r)))
         }
         return result
+    }
+
+    /// Line number (top first) of every token, from its pen baseline.
+    private static func lineIndices(_ layout: PerWordLayout) -> [Int] {
+        let baselines = Array(Set(layout.pens.compactMap { $0.map { Int($0.y.rounded()) } })).sorted(by: >)
+        return layout.pens.map { pen in pen.flatMap { baselines.firstIndex(of: Int($0.y.rounded())) } ?? 0 }
     }
 
     /// One token per visible composed character.

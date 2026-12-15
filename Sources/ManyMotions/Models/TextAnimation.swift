@@ -14,23 +14,26 @@ struct TextAnimation: Codable, Sendable, Equatable {
     enum Preset: String, Codable, CaseIterable, Sendable {
         case none
         // Whole-clip / per-line.
-        case popIn, slideUp, typewriter
+        case fadeIn, popIn, punchIn, slideUp, slideIn, typewriter
         case bounce, elastic, blurIn, glitch, flip, maskWipe, countUp, strokeDraw
+        // Per line.
+        case lineFade, lineRise, lineBlur
         // Per letter.
         case splitLetters, wave
         // Per word.
-        case wordReveal, wordSlide, highlightPop, highlightBlock, wordPunch, karaoke
+        case wordReveal, wordSlide, wordPop, highlightPop, highlightBlock, wordPunch, karaoke
 
-        enum RenderMode { case entrance, perWord, perLetter, typewriter, counting, strokeDraw }
+        enum RenderMode { case entrance, perLine, perWord, perLetter, typewriter, counting, strokeDraw }
 
         var renderMode: RenderMode {
             switch self {
-            case .none, .popIn, .slideUp, .bounce, .elastic, .blurIn, .glitch, .flip, .maskWipe: .entrance
+            case .none, .fadeIn, .popIn, .punchIn, .slideUp, .slideIn, .bounce, .elastic, .blurIn, .glitch, .flip, .maskWipe: .entrance
+            case .lineFade, .lineRise, .lineBlur: .perLine
             case .typewriter: .typewriter
             case .countUp: .counting
             case .strokeDraw: .strokeDraw
             case .splitLetters, .wave: .perLetter
-            case .wordReveal, .wordSlide, .highlightPop, .highlightBlock, .wordPunch, .karaoke: .perWord
+            case .wordReveal, .wordSlide, .wordPop, .highlightPop, .highlightBlock, .wordPunch, .karaoke: .perWord
             }
         }
 
@@ -43,7 +46,8 @@ struct TextAnimation: Codable, Sendable, Equatable {
             case .bounce, .flip, .maskWipe: 3
             case .elastic: 4
             case .blurIn: 2.5
-            case .glitch: 2
+            case .glitch, .fadeIn: 2
+            case .punchIn, .slideIn: 1.5
             default: 1
             }
         }
@@ -51,7 +55,14 @@ struct TextAnimation: Codable, Sendable, Equatable {
         var displayName: String {
             switch self {
             case .none: L10n.key("Off")
+            case .fadeIn: L10n.key("Fade In")
             case .popIn: L10n.key("Pop In")
+            case .punchIn: L10n.key("Punch In")
+            case .slideIn: L10n.key("Slide In")
+            case .lineFade: L10n.key("Line Fade")
+            case .lineRise: L10n.key("Line Rise")
+            case .lineBlur: L10n.key("Line Blur")
+            case .wordPop: L10n.key("Word Pop")
             case .slideUp: L10n.key("Slide Up")
             case .typewriter: L10n.key("Typewriter")
             case .bounce: L10n.key("Bounce")
@@ -76,10 +87,10 @@ struct TextAnimation: Codable, Sendable, Equatable {
         static let agentValues: [String] = ["off"] + allCases.filter { $0 != .none }.map(\.rawValue)
 
         static let perLine: [Preset] = [
-            .popIn, .slideUp, .typewriter, .bounce, .elastic, .blurIn, .glitch, .flip, .maskWipe, .countUp, .strokeDraw,
+            .fadeIn, .popIn, .punchIn, .slideUp, .slideIn, .typewriter, .lineFade, .lineRise, .lineBlur, .bounce, .elastic, .blurIn, .glitch, .flip, .maskWipe, .countUp, .strokeDraw,
         ]
         static let perLetter: [Preset] = [.splitLetters, .wave]
-        static let perWord: [Preset] = [.wordReveal, .wordSlide, .highlightPop, .highlightBlock, .wordPunch, .karaoke]
+        static let perWord: [Preset] = [.wordReveal, .wordSlide, .wordPop, .highlightPop, .highlightBlock, .wordPunch, .karaoke]
     }
 
     var isActive: Bool { preset != .none }

@@ -32,6 +32,8 @@ enum TextAnimator {
         /// Karaoke sweep: the leading fraction of the word drawn in `fillColor`.
         var fill: CGFloat = 0
         var fillColor: TextStyle.RGBA?
+        /// Gaussian blur as a fraction of the font size.
+        var blur: CGFloat = 0
     }
 
     static func entranceFrames(_ anim: TextAnimation) -> Int {
@@ -44,8 +46,16 @@ enum TextAnimator {
         let t = progress(rel, start: 0, dur: dur)
         let raw = linear(rel, start: 0, dur: dur)
         switch anim.preset {
+        case .fadeIn:
+            return ClipState(opacity: Float(t))
         case .popIn:
             return ClipState(opacity: Float(t), scale: 0.6 + 0.4 * CGFloat(t))
+        case .punchIn:
+            let e = Interpolation.easeOut.curve(raw)
+            return ClipState(opacity: Float(min(1, raw * 3)), scale: 1 + 0.35 * CGFloat(1 - e))
+        case .slideIn:
+            let e = Interpolation.easeOut.curve(raw)
+            return ClipState(opacity: Float(min(1, raw * 2)), dx: -0.06 * CGFloat(1 - e))
         case .slideUp:
             return ClipState(opacity: Float(t), dy: 0.05 * (1 - CGFloat(t)))
         case .bounce:
@@ -73,6 +83,23 @@ enum TextAnimator {
             return ClipState(opacity: Float(min(1, raw * 3 + 0.4)), glitch: CGFloat(amount), glitchSeed: rel)
         default:
             return .identity
+        }
+    }
+
+    /// Line `index` enters a beat after the line above it.
+    static func lineTiming(index: Int, anim: TextAnimation) -> WordTiming {
+        let hand = max(1, anim.perWordFrames)
+        return WordTiming(text: "", startFrame: index * hand * 2, endFrame: index * hand * 2 + hand * 3)
+    }
+
+    static func lineState(_ anim: TextAnimation, line: WordTiming, rel: Int, base: TextStyle.RGBA) -> WordState {
+        let raw = linear(rel, start: line.startFrame, dur: max(1, line.endFrame - line.startFrame))
+        let e = Interpolation.easeOut.curve(raw)
+        switch anim.preset {
+        case .lineFade: return WordState(opacity: Float(smoothstep(raw)), color: base)
+        case .lineRise: return WordState(opacity: Float(min(1, raw * 2)), dy: 0.6 * CGFloat(1 - e), color: base)
+        case .lineBlur: return WordState(opacity: Float(min(1, raw * 1.5)), color: base, blur: 0.35 * CGFloat(1 - e))
+        default: return WordState(color: base)
         }
     }
 
@@ -148,6 +175,10 @@ enum TextAnimator {
         case .wordReveal:
             let t = progress(rel, start: word.startFrame, dur: hand)
             return WordState(opacity: Float(t), color: activeTint(anim, word, rel, base))
+        case .wordPop:
+            let pop = rel >= word.startFrame ? Interpolation.overshoot.curve(linear(rel, start: word.startFrame, dur: max(2, hand))) : 0
+            return WordState(opacity: Float(min(1, max(0, pop * 1.6))), scale: CGFloat(0.5 + 0.5 * pop),
+                             color: activeTint(anim, word, rel, base))
         case .wordSlide:
             let t = progress(rel, start: word.startFrame, dur: hand)
             return WordState(opacity: Float(t), dy: 0.5 * (1 - CGFloat(t)), color: activeTint(anim, word, rel, base))
@@ -165,7 +196,7 @@ enum TextAnimator {
             let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
             let pop = rel >= word.startFrame
                 ? Interpolation.overshoot.curve(linear(rel, start: word.startFrame, dur: max(2, hand))) : 0
-            return WordState(opacity: Float(min(1, max(0, pop * 1.5))), scale: CGFloat(0.75 + 0.25 * pop + 0.12 * on),
+            return WordState(opacity: Float(min(1, max(0, pop * 1.5))), scale: CGFloat(0.88 + 0.12 * pop + 0.06 * on),
                              color: lerp(base, highlight, CGFloat(on)))
         case .karaoke:
             let span = max(1, word.endFrame - word.startFrame)
