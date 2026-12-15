@@ -1,0 +1,17 @@
+{
+  "changelogURL": "https://manymotions.com/mac",
+  "entries": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-15",
+      "sections": [
+        {
+          "heading": "New",
+          "items": [
+            "First ManyMotions release, based on ManyMotions 0.7.6 (the last GPLv3 source release)."
+          ]
+        }
+      ]
+    }
+  ]
+}

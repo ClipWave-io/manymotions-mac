@@ -1,16 +1,16 @@
 {
   "manifest_version": "0.4",
-  "name": "palmier-pro",
-  "display_name": "Palmier Pro",
-  "version": "0.2.0",
-  "description": "Edit your videos with Palmier Pro from Claude Desktop.",
-  "long_description": "Connects Claude Desktop to the local MCP server inside Palmier Pro — an AI-native Mac video editor. Once installed, Claude can read your timeline, edit clips, generate media, and manage tracks.",
+  "name": "manymotions",
+  "display_name": "ManyMotions",
+  "version": "1.0.0",
+  "description": "Edit your videos with ManyMotions from Claude Desktop.",
+  "long_description": "Connects Claude Desktop to the local MCP server inside ManyMotions for Mac — an AI-native Mac video editor. Once installed, Claude can read your timeline, edit clips, generate media, and manage tracks.",
   "icon": "icon.png",
   "author": {
-    "name": "Palmier",
-    "url": "https://palmier.io"
+    "name": "ManyMotions",
+    "url": "https://manymotions.com"
   },
-  "homepage": "https://palmier.io",
+  "homepage": "https://manymotions.com/mac",
   "keywords": ["video", "editor", "timeline", "creative", "media"],
   "compatibility": {
     "platforms": ["darwin"],

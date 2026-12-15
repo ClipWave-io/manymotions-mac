@@ -1,0 +1,4 @@
+/* Text displayed by macOS for ManyMotions project packages. */
+
+"CFBundleTypeName" = "ManyMotions 项目";
+"UTTypeDescription" = "ManyMotions 项目";

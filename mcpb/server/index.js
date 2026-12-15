@@ -1,7 +1,7 @@
 // Stdio→HTTP shim for Claude Desktop
 const http = require('node:http');
 
-const URL_BASE = 'http://127.0.0.1:19789/mcp';
+const URL_BASE = 'http://127.0.0.1:19790/mcp';
 const RETRY_MS_MIN = 500;
 const RETRY_MS_MAX = 5000;
 const REQUEST_REPLAY_MS = 25000; // fail held requests before Claude Desktop's own 60s timeout
@@ -13,7 +13,7 @@ let reconnecting = null;     // shared promise; concurrent failures trigger one 
 let internalId = 0;
 let getStreamAbort = null;
 
-const log = (...a) => console.error('[palmier-shim]', ...a);
+const log = (...a) => console.error('[manymotions-shim]', ...a);
 const writeOut = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -187,7 +187,7 @@ process.stdin.on('data', (chunk) => {
     handleClientMessage(msg).catch((err) => {
       log('unhandled error:', err.message);
       if (msg.id !== undefined) {
-        writeOut({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: `Palmier Pro unreachable: ${err.message}` } });
+        writeOut({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: `ManyMotions unreachable: ${err.message}` } });
       }
     });
   }
