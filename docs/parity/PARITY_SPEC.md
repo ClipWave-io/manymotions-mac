@@ -40,6 +40,7 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 | Magic Mask (+ brush/erase, tracking both ways), shape masks, per-mask effects, text behind subject, background removal | 🟡 batch 2a |
 | Caption presets with per-word styles, lines per caption | ✅ batch 3 |
 | Templates: 100+, gallery on Home and in chat | ✅ batch 3b (112 bundled: 99 ours + 13 palmier-skills) |
+| Motion-graphics templates with live previews (Motion, Layout, Title, Transition, Effects), Templates page with sidebar sections, rendered and placed as clips | ✅ batch 5 (54 Remotion templates in `motion/`, `get_motion_templates` / `apply_motion_template`, renderer downloaded on demand) |
 | Object removal (cloud) | 🟡 server catalogue entries via generate_video/image; cloud smart mask (`manage_masks engine cloud`) mock-tested |
 | Workspace: single window, sidebar with projects + chats; chat history stored locally | ⬜ |
 | Home page: start from prompt / Assets / import Resolve, Premiere, FCP, CapCut project | ⬜ |

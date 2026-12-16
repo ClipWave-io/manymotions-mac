@@ -14,7 +14,7 @@ enum ToolTarget {
 extension ToolName {
     var target: ToolTarget {
         switch self {
-        case .manageProject, .listModels, .sendFeedback, .getAccount, .manageAccount, .getUsage, .getSkills, .searchVoices:
+        case .manageProject, .listModels, .sendFeedback, .getAccount, .manageAccount, .getUsage, .getSkills, .getMotionTemplates, .searchVoices:
             .none
         case .createTimeline, .manageExports, .getMedia, .searchMedia, .organizeMedia, .undo, .detectBeats,
              .getAssets, .manageAssets:
