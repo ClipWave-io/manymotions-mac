@@ -98,8 +98,8 @@ struct AgentInputBox<LeadingTools: View>: View {
         .overlay {
             RoundedRectangle(cornerRadius: AppTheme.Radius.xl, style: .continuous)
                 .strokeBorder(
-                    isDropTargeted ? AppTheme.Accent.primary.opacity(AppTheme.Opacity.strong)
-                        : focused ? AppTheme.Accent.primary.opacity(AppTheme.Opacity.medium)
+                    isDropTargeted ? MimiStyle.blue.opacity(AppTheme.Opacity.strong)
+                        : focused ? MimiStyle.blue.opacity(0.6)
                         : AppTheme.Interaction.fill(AppTheme.Opacity.hint),
                     lineWidth: (focused || isDropTargeted) ? AppTheme.BorderWidth.thin : AppTheme.BorderWidth.hairline
                 )
@@ -142,7 +142,7 @@ struct AgentInputBox<LeadingTools: View>: View {
                 }
 
             if draft.isEmpty {
-                Text(L10n.string("Ask, type @ to reference media, or / for templates"))
+                Text(L10n.string("Ask Mimi anything… @ for media, / for templates"))
                     .font(.body)
                     .foregroundStyle(AppTheme.Text.mutedColor)
                     .padding(.horizontal, AppTheme.Spacing.lgXl)
@@ -188,7 +188,7 @@ struct AgentInputBox<LeadingTools: View>: View {
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.circle)
             .controlSize(.regular)
-            .tint(AppTheme.Accent.primary)
+            .tint(MimiStyle.blue)
             .glassEffectID("sendStop", in: sendStopNamespace)
             .disabled(!canSend)
             .opacity(canSend ? 1 : AppTheme.Opacity.strong)

@@ -101,6 +101,12 @@ Server may run the model through any provider (today: Claude via fal OpenRouter 
 Models the app offers: `claude-sonnet-5` (default), `claude-opus-5`, `claude-haiku-5-5`. Billing: provider cost → credits at the ManyMotions agent rate, charged after each turn; 402 before starting if balance < 1 turn minimum.
 Errors before the stream starts use the JSON error envelope; errors mid-stream are an SSE `error` event `{"type":"error","error":{"type":"<code>","message":"…"}}`.
 
+### 6a. Mimi
+The agent is **Mimi**, the same assistant as the chat on the ManyMotions dashboard, with the same memory. The server prepends Mimi's persona and the user's name, plan, approximate credits and remembered facts to the app's `system` (the app's instructions follow unchanged). It also adds a server-side tool `remember_about_user` and strips it from the stream: the app never receives that tool_use, and a turn that only remembered ends with `stop_reason: "end_turn"`. Nothing changes in the request the app sends.
+- `GET /mimi` → `{ "name": "Mimi", "firstName": "Ilai" | null, "facts": 3, "starters": ["Make a 15 s ad from my clips", …] }` (the panel's greeting; the app also has the starters built in).
+- `GET /mimi/memory` → `{ "facts": ["…"] }` (oldest first, max 60).
+- `POST /mimi/memory` `{ "fact": "Brand colours are teal and black" }` → `{ "result": "Saved." | "Already remembered.", "facts": 4 }`. 1-300 characters, 30 per minute.
+
 ## 7. Cloud transcription
 
 `POST /transcriptions {"fileUrl","durationSeconds","languageMode":"auto|specific","language"?,"projectId"?}` → `{"jobId"}` (charged per minute, price in `GET /models` is not used; server returns 402 if short).
