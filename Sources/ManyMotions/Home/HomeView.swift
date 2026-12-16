@@ -1,12 +1,23 @@
 import SwiftUI
 
+/// What the home window's main area shows.
+enum HomeDestination: Hashable {
+    case home
+    case allProjects
+    case templates(String?)
+    case recentTemplates
+    case agentTemplates
+    case myTemplates
+}
+
 struct HomeView: View {
     @Bindable private var onboarding = OnboardingStore.shared
     @Bindable private var changelog = ChangelogStore.shared
+    @State private var destination: HomeDestination = .home
 
     var body: some View {
         HStack(spacing: 0) {
-            HomeSidebar()
+            HomeSidebar(destination: $destination)
                 .frame(width: AppTheme.Settings.sidebarWidth)
 
             content
@@ -42,14 +53,38 @@ struct HomeView: View {
         !onboarding.isComplete || changelog.pending != nil
     }
 
+    @ViewBuilder
     private var content: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            SampleProjectsStrip()
-            HomeTemplatesSection()
+        switch destination {
+        case .home:
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                SampleProjectsStrip()
+                HomeTemplatesSection()
+                MyProjectsSection()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        case .allProjects:
             MyProjectsSection()
+                .padding(.top, AppTheme.Spacing.lg)
+        case .templates(let category):
+            MotionTemplatesPage(category: category)
+                .id(category ?? "all")
+        case .recentTemplates:
+            MotionTemplatesPage(category: nil, onlyIds: MotionRecents.ids, title: L10n.string("Recently Used"))
+        case .agentTemplates, .myTemplates:
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.lg) {
+                    Text(destination == .myTemplates ? L10n.string("My Templates") : L10n.string("Agent Templates"))
+                        .font(.system(size: AppTheme.FontSize.xl))
+                    TemplateGallery(initialCategory: destination == .myTemplates ? TemplateLibrary.localCategory : nil) {
+                        TemplateLauncher.start($0)
+                    }
+                }
+                .padding(.horizontal, AppTheme.Spacing.xlXxl)
+                .padding(.vertical, AppTheme.Spacing.lg)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var header: some View {
@@ -84,6 +119,7 @@ private struct WelcomeTitle: View {
 }
 
 private struct HomeSidebar: View {
+    @Binding var destination: HomeDestination
     @Bindable private var account = AccountService.shared
     @Bindable private var updater = Updater.shared
 
@@ -93,30 +129,52 @@ private struct HomeSidebar: View {
                 IdentityStrip()
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                if !account.isSignedIn && !account.isMisconfigured {
-                    SidebarRowButton(
-                        label: L10n.string("Sign in"),
-                        systemImage: "person.crop.circle",
-                        action: { account.signIn() }
-                    )
-                    if account.isSigningIn {
-                        SignInCodeField(account: account)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    if !account.isSignedIn && !account.isMisconfigured {
+                        SidebarRowButton(
+                            label: L10n.string("Sign in"),
+                            systemImage: "person.crop.circle",
+                            action: { account.signIn() }
+                        )
+                        if account.isSigningIn {
+                            SignInCodeField(account: account)
+                        }
                     }
+                    row("Home", "house", .home)
+                    row("All Projects", "square.grid.2x2", .allProjects)
+                    SidebarRowButton(
+                        label: L10n.string("Assets"),
+                        systemImage: "photo.on.rectangle",
+                        action: { SettingsWindowController.shared.show(tab: .assets) }
+                    )
+                    row("Templates", "sparkles.rectangle.stack", .templates(nil))
+                    SidebarRowButton(
+                        label: L10n.string("New Project"),
+                        systemImage: "plus",
+                        action: { AppState.shared.createProjectInteractively() }
+                    )
+                    SidebarRowButton(
+                        label: L10n.string("Open Project"),
+                        systemImage: "folder",
+                        action: { AppState.shared.openProjectFromPanel() }
+                    )
+
+                    sectionTitle("Motion Templates")
+                    row("Motion", "chart.line.uptrend.xyaxis", .templates("Motion"))
+                    row("Layout", "rectangle.split.2x1", .templates("Layout"))
+                    row("Title", "textformat.size", .templates("Title"))
+                    row("Transition", "rectangle.righthalf.inset.filled.arrow.right", .templates("Transition"))
+                    row("Effects", "sparkles", .templates("Effects"))
+
+                    sectionTitle("Library")
+                    row("My Templates", "star.square.on.square", .myTemplates)
+                    row("Agent Templates", "wand.and.stars", .agentTemplates)
+                    row("Recently Used", "clock", .recentTemplates)
                 }
-                SidebarRowButton(
-                    label: L10n.string("New Project"),
-                    systemImage: "plus",
-                    action: { AppState.shared.createProjectInteractively() }
-                )
-                SidebarRowButton(
-                    label: L10n.string("Open Project"),
-                    systemImage: "folder",
-                    action: { AppState.shared.openProjectFromPanel() }
-                )
+                .padding(.horizontal, AppTheme.Spacing.smMd)
+                .padding(.vertical, AppTheme.Spacing.md)
             }
-            .padding(.horizontal, AppTheme.Spacing.smMd)
-            .padding(.vertical, AppTheme.Spacing.md)
 
             Spacer(minLength: 0)
 
@@ -134,6 +192,19 @@ private struct HomeSidebar: View {
             .padding(.bottom, AppTheme.Spacing.md)
         }
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func row(_ label: String, _ symbol: String, _ target: HomeDestination) -> some View {
+        SidebarRowButton(label: label, systemImage: symbol, isSelected: destination == target) { destination = target }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(L10n.string(key: title))
+            .font(.system(size: AppTheme.FontSize.sm, weight: .medium))
+            .foregroundStyle(AppTheme.Text.tertiaryColor)
+            .padding(.horizontal, AppTheme.Spacing.md)
+            .padding(.top, AppTheme.Spacing.lg)
+            .padding(.bottom, AppTheme.Spacing.xs)
     }
 }
 

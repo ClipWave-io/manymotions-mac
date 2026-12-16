@@ -87,6 +87,8 @@ enum ToolName: String, CaseIterable, Sendable {
     // Library
     case getSkills = "get_skills"
     case saveSkill = "save_skill"
+    case getMotionTemplates = "get_motion_templates"
+    case applyMotionTemplate = "apply_motion_template"
     case getAssets = "get_assets"
     case manageAssets = "manage_assets"
     case searchVoices = "search_voices"
@@ -1536,6 +1538,36 @@ enum ToolDefinitions {
                     "replace": ["type": "boolean", "description": "Optional. true overwrites the user's template with the same name."],
                 ],
                 required: ["name", "title", "description", "instructions"]
+            )
+        ),
+        AgentTool(
+            name: .getMotionTemplates,
+            description: "List the motion-graphics templates: rendered, animated graphics (counters, charts, word builds, typewriter and scramble titles, checklists, lower thirds, end cards, presenter split-screens, call-outs, comment pop-ups, transitions such as wipes and light leaks, and effects such as confetti or film grain). Categories: Motion, Layout, Title, Transition, Effects. kind tells how one lands: overlay (alpha, sits above footage), full (full-frame graphic), slot (built around the user's clip). With id: that template's editable fields with example values, its placement rule, and the style keys (accent, background, ink, font). Place one with apply_motion_template. These differ from get_skills templates, which are written edit recipes.",
+            inputSchema: objectSchema(
+                properties: [
+                    "id": ["type": "string", "description": "Optional. A template id from the listing."],
+                    "category": ["type": "string", "enum": MotionCatalog.categories, "description": "Optional. Only this category."],
+                    "tag": ["type": "string", "description": "Optional. Only templates with this use-case tag, e.g. 'Talking head', 'Ads', 'Explainer'."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .applyMotionTemplate,
+            description: "Render a motion template with your text, numbers and colours and place it on the timeline as a clip on a new top video track. Overlays render as ProRes 4444 with alpha; full-frame ones as H.264 (pass props.transparent true for alpha). Slot templates (split-screen presenter layouts, before/after) take the user's clip with clipId: the render covers that clip's span, the clip's own audio keeps playing underneath, and deleting the rendered clip restores the original. The canvas aspect follows the timeline (16:9, 9:16 or 1:1). Rendering runs locally and takes a few seconds per second of output. Check the result with inspect_timeline. Undo removes the placed clip.",
+            inputSchema: objectSchema(
+                properties: [
+                    "id": ["type": "string", "description": "Template id from get_motion_templates."],
+                    "props": [
+                        "type": "object",
+                        "description": "Field values, e.g. {title, subtitle, label, items: [...], value, prefix, suffix, highlight, name, role, url} plus style {accent: '#FF3B30', background, ink, font, transparent}. Omitted fields keep the template's example values, so set every text field the template shows.",
+                    ],
+                    "startFrame": ["type": "integer", "description": "Timeline frame to place it at. Defaults to the clip's start with clipId, else 0."],
+                    "durationFrames": ["type": "integer", "description": "Length on the timeline; the animation is retimed to fit (intro, hold, outro). Defaults to the clip's length with clipId, else the template's own length."],
+                    "clipId": ["type": "string", "description": "Video or image clip for a slot template (or the backdrop of templates that accept one)."],
+                    "clipId2": ["type": "string", "description": "Second clip, for before/after."],
+                    "aspect": ["type": "string", "enum": MotionCatalog.aspects, "description": "Optional. Override the canvas aspect; defaults to the timeline's."],
+                ],
+                required: ["id"]
             )
         ),
         AgentTool(

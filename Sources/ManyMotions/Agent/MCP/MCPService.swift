@@ -6,7 +6,8 @@ import MCP
 @MainActor
 final class MCPService {
 
-    static let port: UInt16 = 19790
+    /// `MANYMOTIONS_MCP_PORT` lets a second dev build run beside the installed app.
+    static let port: UInt16 = ProcessInfo.processInfo.environment["MANYMOTIONS_MCP_PORT"].flatMap(UInt16.init) ?? 19790
 
     private static let enabledKey = "com.manymotions.mac.mcp.enabled"
 

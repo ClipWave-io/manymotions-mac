@@ -129,6 +129,13 @@ else
   echo "!! missing Templates/ in SwiftPM resource bundle at $RES_BUNDLE" >&2
   exit 1
 fi
+if [ -d "$RES_BUNDLE/MotionTemplates" ]; then
+  rm -rf "$APP/Contents/Resources/MotionTemplates"
+  cp -R "$RES_BUNDLE/MotionTemplates" "$APP/Contents/Resources/"
+else
+  echo "!! missing MotionTemplates/ in SwiftPM resource bundle at $RES_BUNDLE" >&2
+  exit 1
+fi
 
 if [ -d "$RES_BUNDLE/Changelog" ]; then
   cp -R "$RES_BUNDLE/Changelog" "$APP/Contents/Resources/"

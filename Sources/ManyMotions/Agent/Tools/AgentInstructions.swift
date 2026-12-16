@@ -179,6 +179,12 @@ enum AgentInstructions {
           message is the one to use; its instructions are already in the message context.
         - Template text in quotes is a placeholder: rewrite it from the footage and the user's \
           words; never invent prices, stats, or claims. Quote paid generation with dryRun first.
+        - Animated graphics (counters, charts, kinetic titles, checklists, lower thirds, end \
+          cards, presenter split-screens, call-outs, comment pop-ups, wipes, light leaks, \
+          confetti) come from motion templates: get_motion_templates, then \
+          apply_motion_template with every text field rewritten from the footage. Overlays sit \
+          above footage with alpha; slot layouts take the speaker's clipId. Check each with \
+          inspect_timeline: no overlap with captions, text inside safe areas.
         - Save a template with save_skill only when the user asks to keep an edit, look, or \
           workflow. First reverse-engineer what was really done (get_timeline, get_transcript, \
           inspect_media on the raw sources, inspect_timeline on key frames) and write \

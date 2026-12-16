@@ -1,0 +1,25 @@
+{
+  "name": "manymotions-motion",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ManyMotions motion-graphics templates (Remotion compositions) and their render CLI.",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "previews": "node scripts/render-previews.mjs",
+    "render": "node scripts/render.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "remotion": "4.0.548",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.2",
+    "typescript": "5.8.3"
+  }
+}

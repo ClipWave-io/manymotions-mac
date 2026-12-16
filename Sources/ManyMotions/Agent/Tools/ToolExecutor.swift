@@ -124,8 +124,8 @@ final class ToolExecutor {
 
         // project tools act on AppState before editor is available
         switch tool {
-        case .manageProject, .getAccount, .manageAccount, .getUsage, .getSkills, .searchVoices, .getAssets, .manageAssets,
-             .runAgentPrompt:
+        case .manageProject, .getAccount, .manageAccount, .getUsage, .getSkills, .getMotionTemplates, .searchVoices, .getAssets,
+             .manageAssets, .runAgentPrompt:
             let result: ToolResult
             do {
                 switch tool {
@@ -136,6 +136,7 @@ final class ToolExecutor {
                 case .manageAccount: result = try manageAccount(args)
                 case .getUsage: result = try await getUsage(args)
                 case .getSkills: result = try getSkills(args)
+                case .getMotionTemplates: result = try getMotionTemplates(args)
                 case .searchVoices: result = try await searchVoices(args)
                 case .getAssets, .manageAssets:
                     let scope = try resolveScope(tool, args)
@@ -478,6 +479,7 @@ final class ToolExecutor {
         case .importMedia: return try await importMedia(editor, args)
         case .sendFeedback: return try await sendFeedback(editor, args)
         case .saveSkill: return try await saveSkill(editor, args)
+        case .applyMotionTemplate: return try await applyMotionTemplate(editor, args)
         case .manageProject: return await manageProject(args)
         default:
             throw ToolError("\(tool.rawValue) has no implementation.")

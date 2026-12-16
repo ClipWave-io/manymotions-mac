@@ -4,12 +4,14 @@ import SwiftUI
 struct AgentMessageView: View {
     let message: AgentMessage
     let toolResults: [String: ToolRunResult]
+    /// Mimi's small orb beside this assistant message (the first reply after the user wrote).
+    var showsAvatar: Bool = false
     @State private var isHovering = false
 
     var body: some View {
         switch message.role {
         case .user:   userBody
-        case .assistant: assistantBody
+        case .assistant: assistantRow
         case .system: systemBody
         }
     }
@@ -47,20 +49,41 @@ struct AgentMessageView: View {
         if !texts.isEmpty {
             HStack {
                 Spacer(minLength: 48)
+                // Mimi's chat: the user's words in a blue bubble, as on the website.
                 Text(verbatim: texts.joined(separator: "\n"))
                     .font(.body)
-                    .foregroundStyle(AppTheme.Text.primaryColor)
+                    .foregroundStyle(.white)
                     .lineSpacing(3)
                     .padding(.horizontal, AppTheme.Spacing.lg)
                     .padding(.vertical, AppTheme.Spacing.smMd)
                     .background(
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.lg, style: .continuous)
-                            .fill(AppTheme.Interaction.fill(AppTheme.Opacity.faint))
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 16, bottomLeadingRadius: 16,
+                            bottomTrailingRadius: 6, topTrailingRadius: 16,
+                            style: .continuous
+                        )
+                        .fill(MimiStyle.blue)
                     )
                     .textSelection(.enabled)
             }
         }
         // Tool-result user messages render merged into the preceding assistant row.
+    }
+
+    /// Assistant messages sit in Mimi's column: her orb on the first reply, the same indent after.
+    private var assistantRow: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Group {
+                if showsAvatar {
+                    MimiOrb(size: 22)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: 22, height: 22)
+            .padding(.top, 1)
+            assistantBody
+        }
     }
 
     @ViewBuilder

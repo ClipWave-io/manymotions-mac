@@ -81,6 +81,12 @@ struct TemplateGallery: View {
     @State private var query = ""
     @State private var category: String?
 
+    init(limit: Int? = nil, initialCategory: String? = nil, onPick: @escaping (TemplateEntry) -> Void) {
+        self.limit = limit
+        self.onPick = onPick
+        _category = State(initialValue: initialCategory)
+    }
+
     private var entries: [TemplateEntry] { TemplateLibrary.all(store: store) }
 
     private var categories: [String] {
