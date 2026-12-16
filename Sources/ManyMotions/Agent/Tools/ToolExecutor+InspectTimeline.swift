@@ -43,33 +43,9 @@ extension ToolExecutor {
 
         let canvas = CGSize(width: timeline.width, height: timeline.height)
         let renderSize = region == nil ? Self.fit(canvas, longestEdge: Self.inspectTimelineMaxDimension) : canvas
-        let mediaURLs = editor.mediaResolver.expectedURLMap()
-        let maskURLs = editor.readyMaskURLs()
-        let composition = try await CompositionBuilder.build(
-            timeline: timeline,
-            resolveURL: { mediaURLs[$0] },
-            resolveTimeline: editor.timelineResolver(),
-            missingMediaRefs: editor.missingMediaRefs,
-            renderSize: canvas,
-            resolveMaskURL: { maskURLs[$0] }
-        )
-
-        guard (try? await composition.composition.loadTracks(withMediaType: .video).first) != nil else {
-            throw ToolError("No video track available in timeline.")
-        }
-        let generator = AVAssetImageGenerator(asset: composition.composition)
-        generator.videoComposition = composition.videoComposition
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = renderSize
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
-
-        let timescale = CMTimeScale(timeline.fps)
         var imageBlocks: [ToolResult.Block] = []
         var renderedFrames: [Int] = []
-        for frame in sampledFrames {
-            let time = CMTime(value: CMTimeValue(frame), timescale: timescale)
-            guard let videoCG = try? await generator.image(at: time).image else { continue }
+        for (frame, videoCG) in try await renderTimelineFrames(timeline, frames: sampledFrames, editor: editor, maximumSize: renderSize) {
             // videoComposition already composites text via CustomVideoCompositor.
             guard let picture = region.map({ $0.crop(videoCG) }) ?? videoCG else { continue }
             let labeled = InspectFrameOverlay.apply(picture, caption: "f\(frame)", region: region)
@@ -96,6 +72,43 @@ extension ToolExecutor {
         if let maskId = args.string("maskId") { meta["tintedMaskId"] = maskId }
         guard let metaJSON = Self.jsonString(meta) else { throw ToolError("Failed to encode metadata") }
         return ToolResult(content: imageBlocks + [.text(metaJSON)], isError: false)
+    }
+
+    /// Composited frames of `timeline` (not necessarily the project's live one), skipping frames that fail to render.
+    func renderTimelineFrames(
+        _ timeline: Timeline,
+        frames: [Int],
+        editor: EditorViewModel,
+        maximumSize: CGSize
+    ) async throws -> [(frame: Int, image: CGImage)] {
+        let canvas = CGSize(width: timeline.width, height: timeline.height)
+        let mediaURLs = editor.mediaResolver.expectedURLMap()
+        let maskURLs = editor.readyMaskURLs()
+        let composition = try await CompositionBuilder.build(
+            timeline: timeline,
+            resolveURL: { mediaURLs[$0] },
+            resolveTimeline: editor.timelineResolver(),
+            missingMediaRefs: editor.missingMediaRefs,
+            renderSize: canvas,
+            resolveMaskURL: { maskURLs[$0] }
+        )
+        guard (try? await composition.composition.loadTracks(withMediaType: .video).first) != nil else {
+            throw ToolError("No video track available in timeline.")
+        }
+        let generator = AVAssetImageGenerator(asset: composition.composition)
+        generator.videoComposition = composition.videoComposition
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = maximumSize
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let timescale = CMTimeScale(timeline.fps)
+        var out: [(frame: Int, image: CGImage)] = []
+        for frame in frames {
+            let time = CMTime(value: CMTimeValue(frame), timescale: timescale)
+            guard let image = try? await generator.image(at: time).image else { continue }
+            out.append((frame, image))
+        }
+        return out
     }
 
     /// A render-only copy of the timeline where one mask's area is tinted, so it shows without touching the project.

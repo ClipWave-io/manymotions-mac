@@ -154,6 +154,13 @@ final class AccountService {
             return
         }
         Log.account.notice("account configured", telemetry: "Account configured")
+        #if DEBUG
+        // Scripted runs (evals) sign in with a key from the environment and never touch the Keychain.
+        if let token = ProcessInfo.processInfo.environment["MANYMOTIONS_DEBUG_TOKEN"], !token.isEmpty {
+            beginSession(token: token)
+            return
+        }
+        #endif
         Task { @MainActor [weak self] in
             let token = await Self.loadStoredToken()
             guard let self else { return }

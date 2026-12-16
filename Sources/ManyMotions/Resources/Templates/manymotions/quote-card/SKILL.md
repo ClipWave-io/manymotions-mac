@@ -24,7 +24,7 @@ Moody B-roll with a quote revealed word by word and the author in small type. Us
 3. Place the footage in story order with `add_clips`: hook shot first, then the body, then the closing shot.
 4. Trim each clip to 4-6 s with `source: [start, end]`, keeping the moment of action, not the run-up.
 5. Grade (dark, desaturated, blue shadows): `apply_color` on all footage clips with `{"exposure": -0.2, "contrast": 1.15, "saturation": 0.78, "shadowsHue": 215, "shadowsAmount": 0.15, "blacks": -0.1}`. Check skin with `inspect_color` on the main face shot and pull back saturation if it looks orange.
-6. Quote: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "Discipline is choosing what you want most\nover what you want now", "transform": {"y": 0.45}, "style": {"fontName": "Didot-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "wordReveal"}` over from 0.5 s to the end.
+6. Quote: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "Discipline is choosing what you want most\nover what you want now", "transform": {"y": 0.45}, "style": {"fontName": "Didot-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "wordReveal"}` over from 0.5 s to the end. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 7. `apply_motion` preset `ken_burns` on every clip (slow).
 
 ## Adapting to new footage

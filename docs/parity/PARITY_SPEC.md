@@ -61,10 +61,10 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 ## 3. Agent quality (the part users actually see)
 | Item | Status |
 |---|---|
-| Built-in agent default model choice for quality (Sonnet 5 vs Opus 5) decided by the eval in §4 | ⬜ |
-| Self-review loop: before finishing, the agent renders a contact sheet of its edit, checks overlaps (title vs captions), safe areas, pacing, legibility, and fixes them | ⬜ |
-| Agent instructions rewritten for current tools (our own text) | 🟡 batch 3b (Templates, Assets, Voices, Finishing sections) |
-| Headless "run a prompt through the built-in agent" entry (MCP tool or CLI) so evals can be automated | ⬜ |
+| Built-in agent default model choice for quality (Sonnet 5 vs Opus 5) decided by the eval in §4 | ✅ batch 4: Sonnet 5 (`bench/scores.md`; eval average 7.1, target 8 not yet met) |
+| Self-review loop: before finishing, the agent renders a contact sheet of its edit, checks overlaps (title vs captions), safe areas, pacing, legibility, and fixes them | ✅ batch 4 (`review_edit`: annotated sheet + Vision faces/saliency, contrast, visibility, safe area, animation landing, timing vs speech/beats, rhythm; max 2 fix rounds) |
+| Agent instructions rewritten for current tools (our own text) | ✅ batch 4 ("Making a video from a prompt", "Review before you say done"; templates share the rules) |
+| Headless "run a prompt through the built-in agent" entry (MCP tool or CLI) so evals can be automated | ✅ batch 4 (`run_agent_prompt`, debug builds only; `MANYMOTIONS_DEBUG_TOKEN` sign-in) |
 
 ## 4. Checks before calling anything done
 1. **Interface diff**: `docs/parity/bench/diff-tools.py` against the running Palmier → no missing tools/params/enums (except Palmier-account-only ones we map to ManyMotions).

@@ -25,7 +25,7 @@ Moody rolling shots and details on the beat with specs typed on. Use for car rev
 4. `detect_beats` on the music's mediaRef. Cut on downbeats: convert each time to frames (seconds × fps).
 5. Lay the visuals end to end with `add_clips`, each entry's `startFrame`/`endFrame` spanning one beat interval (details one beat, rolling shots two). Use `source` to pick each shot's best moment.
 6. Grade (dark, desaturated, blue shadows): `apply_color` on all footage clips with `{"exposure": -0.2, "contrast": 1.15, "saturation": 0.78, "shadowsHue": 215, "shadowsAmount": 0.15, "blacks": -0.1}`. Check skin with `inspect_color` on the main face shot and pull back saturation if it looks orange.
-7. Specs: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "0–60 in 3.2 s", "transform": {"y": 0.8}, "style": {"fontName": "Helvetica-Bold", "fontSize": 120, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "typewriter"}` over the rolling shots.
+7. Specs: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "0–60 in 3.2 s", "transform": {"y": 0.8}, "style": {"fontName": "Helvetica-Bold", "fontSize": 120, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "typewriter"}` over the rolling shots. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 8. `edit_speed` with `action: "curve"`, `preset: "ramp_in"`, and `smoothSlowMotion: true` on the first rolling shot.
 
 ## Adapting to new footage

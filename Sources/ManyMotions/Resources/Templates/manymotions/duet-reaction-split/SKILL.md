@@ -22,9 +22,9 @@ Original on top, reaction underneath, both full width. Use for duets and side-by
 1. `get_timeline`: read fps, canvas, and `canGenerate`. If the canvas is not 9:16, call `set_project_settings` with `{"aspectRatio": "9:16", "quality": "1080p"}` before placing anything.
 2. `get_media`: sort the footage into roles (source clip, reaction clip). Note durations and `hasAudio`. If the project is empty, check `get_assets` for the user's brand and music files, then ask for footage rather than inventing it.
 3. `apply_layout` with `layout: "top_bottom"` and one slot per source (source in top, reaction in bottom). Use `anchorY` around 0.35 on faces so foreheads are not cropped. 
-4. `add_captions` with `{"preset": "minimal", "transform": {"y": 0.7}}`. Keep the preset's typography; only move `transform.y` if something else owns that band.
-5. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-6. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+4. `add_captions` with `{"preset": "minimal", "transform": {"y": 0.7}}`. Keep the preset's typography. If the speaker's face or the product sits in that band (check `inspect_media` or `review_edit`), move the whole group's `transform.y` to a clear band with `update_text`.
+5. Self-review before reporting: `review_edit` on the whole timeline. It renders the hook, every title once landed and mid-entrance, and even samples, and lists measured faults.
+6. Fix every issue it lists, then run it again (at most two rounds): titles and captions never overlap (title band ≈ y 0.1, captions ≈ y 0.7, or the `clearBands` it returns when the footage puts a face or the product there); no text over a face or the product; contrast ≥ 3:1 (add outline, shadow or a box); behind-subject titles at least 60% visible; text inside the safe area; no animation cut off mid-motion; no black gaps; the hook on screen by 0.5 s; cuts on the beat when there is music.
 
 ## Notes
 - Sync the reaction to the source with `sync_clips` mode audio when both have the same sound.

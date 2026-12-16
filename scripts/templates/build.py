@@ -148,7 +148,8 @@ def b_hook(t, p):
     return [
         f"Hook ({frames}): `add_texts` with one entry `{text_entry(t, text, 'title', anim=anim, font=font, size=int(ZONES[t['aspect']]['size'] * 0.8))}` "
         "(start 0, end ≈ 2.5 s in frames). Rewrite the words from the footage: a question, a number, or a bold claim in at most 7 words, "
-        "broken into two short lines with \\n so it never wraps over the speaker's face.",
+        "broken into two short lines with \\n so it never wraps over the speaker's face. When the speaker says the hook, time it to the words: "
+        "`get_transcript` words, start on the first word's frame and end on the last word's end, never mid-word.",
     ]
 
 
@@ -156,7 +157,8 @@ def b_title(t, p):
     zone = p.get("zone", "title")
     return [
         f"{p.get('label', 'Title')}: `add_texts` entry `{text_entry(t, p.get('text', 'Title'), zone, anim=p.get('anim', 'blurIn'), font=p.get('font', 'Poppins-Bold'), size=p.get('size'), pill=p.get('pill', False))}` "
-        f"over {p.get('span', 'the first 3 s')}.",
+        f"over {p.get('span', 'the first 3 s')}. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) "
+        "or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.",
     ]
 
 
@@ -169,8 +171,25 @@ def b_behind(t, p):
         "wider than the subject (about 85% of the frame width) and at head-and-shoulder height, so the subject covers only part of "
         "the letters and the word still reads (the overlap sells the effect). Hold it at least 2 s "
         "and pick a colour that contrasts with what is behind the subject (yellow on bright streets and skies, white on dark rooms).",
-        "`inspect_timeline` 3 frames across the span: the subject must cover the text cleanly. If the mask misses an arm or hair, "
-        "use `manage_masks` `update` on the cutout clip's magic mask with extra `points` on the missed area, or `expansion: 4`.",
+        "Keep the fill solid and bright (opacity 1, no box) so the letters that clear the subject still read. "
+        "`review_edit` over the span: the title must show at least 60% of its letters at contrast ≥ 3:1. If the mask misses an arm or hair, "
+        "use `manage_masks` `update` on the cutout clip's magic mask with extra `points` on the missed area, or `expansion: 4`; "
+        "if the subject hides most of the word, move it up, enlarge it, or put the title in front.",
+    ]
+
+
+def b_through(t, p):
+    z = ZONES[t["aspect"]]
+    entry = text_entry(t, p.get("text", "TITLE"), "behind", size=p.get("size", int(z["size"] * 2.6)), font=p.get("font", "Anton-Regular"), anim="none", pill=False, color=p.get("color", "#FFFFFF"))
+    return [
+        "Pick a shot where the person or product is large and fairly still for 2-3 s, with background on both sides of them.",
+        f"`add_texts` with `behindSubjectClipId` set to that clip and entry `{entry}` lasting about 2 s, so the cut-out sits on the track above the text.",
+        "`set_keyframes` on the text clip, property `position` (rows are the text box's top-left corner): keep the box's top-left y from the "
+        "`add_texts` receipt and move x from minus the box width (just off the left edge) to 1.0 (just off the right), e.g. `[0, -<width>, <y>, \"smooth\"]` "
+        "and `[<duration>, 1.0, <y>, \"smooth\"]`, so the word slides through and passes behind the subject; "
+        "for a fly-through use `scale` from 0.4 to 2.5 instead. Start the move on a beat or on the spoken word it belongs to.",
+        "`review_edit`: the word must read clearly before and after the pass (visible ≥ 60%, contrast ≥ 3) and the cut-out edge must be clean "
+        "where it crosses the letters; fix a ragged edge with `manage_masks` `update` (`expansion`, extra `points`).",
     ]
 
 
@@ -185,7 +204,8 @@ def b_captions(t, p):
         note = " Start them after the hook title ends (`startFrame`) so the two never stack."
     else:
         note = ""
-    return [f"`add_captions` with `{j(args)}`.{note} Keep the preset's typography; only move `transform.y` if something else owns that band."]
+    return [f"`add_captions` with `{j(args)}`.{note} Keep the preset's typography. If the speaker's face or the product sits in that band "
+            "(check `inspect_media` or `review_edit`), move the whole group's `transform.y` to a clear band with `update_text`."]
 
 
 def b_motion(t, p):
@@ -237,7 +257,7 @@ def b_list(t, p):
     n = p.get("n", 3)
     return [
         f"Numbered beats: for each of the {n} points, `add_texts` a short label (\"1. …\") at `transform.y` {ZONES[t['aspect']]['title']} "
-        "that holds for that point's span, animation `slideIn`. Cut each point to 3-6 s.",
+        "that starts on the frame the point begins (its first spoken word, or its first shot) and ends when the point ends, animation `slideIn`. Cut each point to 3-6 s.",
     ]
 
 
@@ -252,10 +272,12 @@ def b_freeze(t, p):
 def b_review(t, p):
     z = ZONES[t["aspect"]]
     return [
-        "Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.",
-        f"Fix anything that fails: titles and captions never overlap (title band ≈ y {z['title']}, captions ≈ y {z['captions']}); "
-        "all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); "
-        "no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.",
+        "Self-review before reporting: `review_edit` on the whole timeline. It renders the hook, every title once landed and "
+        "mid-entrance, and even samples, and lists measured faults.",
+        f"Fix every issue it lists, then run it again (at most two rounds): titles and captions never overlap (title band ≈ y {z['title']}, "
+        f"captions ≈ y {z['captions']}, or the `clearBands` it returns when the footage puts a face or the product there); no text over a face "
+        "or the product; contrast ≥ 3:1 (add outline, shadow or a box); behind-subject titles at least 60% visible; text inside the safe area; "
+        "no animation cut off mid-motion; no black gaps; the hook on screen by 0.5 s; cuts on the beat when there is music.",
     ]
 
 
@@ -263,7 +285,7 @@ BLOCKS = {
     "setup": b_setup, "talking": b_talking, "scenes": b_scenes, "beats": b_beats, "sequence": b_sequence, "stills": b_stills,
     "layout": b_layout, "hook": b_hook, "title": b_title, "behind": b_behind, "captions": b_captions, "motion": b_motion,
     "transitions": b_transitions, "speed": b_speed, "color": b_color, "music": b_music, "endcard": b_endcard, "lower": b_lower,
-    "list": b_list, "countup": b_countup, "freeze": b_freeze, "review": b_review,
+    "list": b_list, "countup": b_countup, "freeze": b_freeze, "review": b_review, "through": b_through,
 }
 
 
@@ -563,6 +585,12 @@ TEMPLATES = [
        B("motion", preset="shake", frames=6, where="on the loudest hits"), B("review")],
       ["Background: `import_media` with `matte` hex #0B0B0F; swap to footage for a second pass.", "Alternate `bounce`, `elastic`, `splitLetters` per phrase for variety; keep one font.",
        "Over footage, give every word `style.outline` `{\"enabled\": true, \"color\": \"#000000\", \"width\": 6}` and use white or yellow, never a colour close to the product's own."]),
+    T("text-through-subject", "Text Moving Through Subject", "Typography", ["text behind subject", "title", "motion", "magic mask", "through"], "9:16", "3-6 s",
+      "arrow.left.and.right.text.vertical", ["#FF375F", "#0A84FF"],
+      "A big word slides across the frame and passes behind the person or product, then comes out the other side. Use for \"make the title move behind me\", reveals, and depth titles.",
+      ["subject shot", "word travels across and behind the subject", "cut into the video"],
+      [S(roles="a shot with a clear person or product"), B("through", text="NEW"), B("review")],
+      ["Keep the background busy enough to read the motion but not so busy the white word disappears; add an outline over bright skies."]),
     T("text-behind-subject-intro", "Text Behind Subject Intro", "Typography", ["text behind subject", "title", "intro", "magic mask"], "9:16", "4-8 s",
       "person.and.background.dotted", ["#0A84FF", "#FF375F"],
       "A huge title sits behind the person (they overlap the letters), then the video continues. Use for vlog intros, reels openers, and titles with depth.",

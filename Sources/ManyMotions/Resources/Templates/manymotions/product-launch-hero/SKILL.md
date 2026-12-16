@@ -24,13 +24,13 @@ Polished launch film: problem framing, product hero shots with slow camera moves
 3. Place the footage in story order with `add_clips`: cold open, reveal, features, logo.
 4. Trim each clip to 2-4 s with `source: [start, end]`, keeping the moment of action, not the run-up.
 5. `apply_motion` preset `parallax_float` on packshots.
-6. Numbered beats: for each of the 3 points, `add_texts` a short label ("1. …") at `transform.y` 0.5 that holds for that point's span, animation `slideIn`. Cut each point to 3-6 s.
+6. Numbered beats: for each of the 3 points, `add_texts` a short label ("1. …") at `transform.y` 0.5 that starts on the frame the point begins (its first spoken word, or its first shot) and ends when the point ends, animation `slideIn`. Cut each point to 3-6 s.
 7. `add_transitions` with type `blur` (durationFrames ≈ 0.3 s, `direction` following the movement) between feature sections.
 8. Grade (bright, neutral, commercial): `apply_color` on all footage clips with `{"exposure": 0.15, "contrast": 1.05, "vibrance": 0.15, "temperature": 6700}`. Check skin with `inspect_color` on the main face shot and pull back saturation if it looks orange.
 9. Music (building, modern): use the user's track or Assets music; otherwise offer a generation quoted with `dryRun: true` first. Under speech, set the music clip's `volumeDb` to about -20 with `set_clip_properties`; fade it out over the last second.
 10. End card (last 2 s): `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "Available now", "transform": {"y": 0.5}, "style": {"fontName": "Poppins-Bold", "fontSize": 108, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}, "background": {"enabled": true, "color": "#000000", "opacity": 0.45, "cornerRadius": 22, "padding": {"x": 30, "y": 16}}}, "animation": "blurIn"}`. Use the user's real call to action, offer, or handle; never invent prices or claims.
-11. Self-review before reporting: `inspect_timeline` with `startFrame` 0, `endFrame` = the timeline end, `maxFrames` 8.
-12. Fix anything that fails: titles and captions never overlap (title band ≈ y 0.5, captions ≈ y 0.86); all text inside x 0.08-0.92 and clear of the bottom 15% on vertical video; text readable at phone size (caption height ≥ ~3% of the frame); no black frames or gaps (`get_timeline` gaps); the hook is on screen in the first second; audio has no jumps in level.
+11. Self-review before reporting: `review_edit` on the whole timeline. It renders the hook, every title once landed and mid-entrance, and even samples, and lists measured faults.
+12. Fix every issue it lists, then run it again (at most two rounds): titles and captions never overlap (title band ≈ y 0.5, captions ≈ y 0.86, or the `clearBands` it returns when the footage puts a face or the product there); no text over a face or the product; contrast ≥ 3:1 (add outline, shadow or a box); behind-subject titles at least 60% visible; text inside the safe area; no animation cut off mid-motion; no black gaps; the hook on screen by 0.5 s; cuts on the beat when there is music.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

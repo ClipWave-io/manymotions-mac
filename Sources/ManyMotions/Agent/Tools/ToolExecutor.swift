@@ -124,10 +124,14 @@ final class ToolExecutor {
 
         // project tools act on AppState before editor is available
         switch tool {
-        case .manageProject, .getAccount, .manageAccount, .getUsage, .getSkills, .searchVoices, .getAssets, .manageAssets:
+        case .manageProject, .getAccount, .manageAccount, .getUsage, .getSkills, .searchVoices, .getAssets, .manageAssets,
+             .runAgentPrompt:
             let result: ToolResult
             do {
                 switch tool {
+                case .runAgentPrompt:
+                    let scope = try resolveScope(tool, args)
+                    result = try await runAgentPrompt(scope.args, editor: scope.editor, source: origin.source)
                 case .getAccount: result = try getAccount(args)
                 case .manageAccount: result = try manageAccount(args)
                 case .getUsage: result = try await getUsage(args)
@@ -314,7 +318,7 @@ final class ToolExecutor {
 
     private static func canReadInactiveProject(_ tool: ToolName) -> Bool {
         switch tool {
-        case .getTimeline, .inspectTimeline, .getMedia, .inspectMedia, .searchMedia,
+        case .getTimeline, .inspectTimeline, .reviewEdit, .getMedia, .inspectMedia, .searchMedia,
              .getMulticam, .getTranscript, .detectBeats, .detectScenes, .inspectColor, .listModels, .sendFeedback,
              .getAccount, .getUsage, .manageAccount:
             true
@@ -460,6 +464,7 @@ final class ToolExecutor {
         case .detectBeats: return try await detectBeats(editor, args)
         case .detectScenes: return try await detectScenes(editor, args)
         case .inspectTimeline: return try await inspectTimeline(editor, args)
+        case .reviewEdit: return try await reviewEdit(editor, args)
         case .searchMedia: return try await searchMedia(editor, args)
         case .inspectColor: return try await inspectColor(editor, args)
         case .manageMasks: return try await manageMasks(editor, args)

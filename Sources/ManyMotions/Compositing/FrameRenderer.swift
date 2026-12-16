@@ -345,6 +345,14 @@ enum FrameRenderer {
         return image
     }
 
+    /// One text clip exactly as the compositor draws it at `frame` (effects, transform, opacity), for frame analysis.
+    static func textLayerImage(clip: Clip, frame: Int, renderSize: CGSize) -> CIImage? {
+        composedTextLayer(
+            LayerPlan(source: .text, clip: clip, natSize: renderSize, preferredTransform: .identity),
+            frame: frame, renderSize: renderSize
+        )
+    }
+
     /// Text renders in place; effects run before rotation and opacity, matching visual clips.
     private static func composedTextLayer(
         _ layer: LayerPlan,

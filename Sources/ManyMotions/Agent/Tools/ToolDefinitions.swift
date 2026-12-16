@@ -8,6 +8,7 @@ enum ToolName: String, CaseIterable, Sendable {
     // Timelines
     case getTimeline = "get_timeline"
     case inspectTimeline = "inspect_timeline"
+    case reviewEdit = "review_edit"
     case createTimeline = "create_timeline"
     case setActiveTimeline = "set_active_timeline"
     case manageMarkers = "manage_markers"
@@ -89,6 +90,9 @@ enum ToolName: String, CaseIterable, Sendable {
     case getAssets = "get_assets"
     case manageAssets = "manage_assets"
     case searchVoices = "search_voices"
+
+    // Debug
+    case runAgentPrompt = "run_agent_prompt"
 }
 
 struct AgentTool: @unchecked Sendable {
@@ -130,6 +134,17 @@ enum ToolDefinitions {
                         "required": ["x", "y", "width", "height"],
                     ],
                     "maskId": ["type": "string", "description": "Optional mask id from get_timeline. Tints only that mask's area in the rendered frames, without changing the project or the viewer."],
+                ]
+            )
+        ),
+        AgentTool(
+            name: .reviewEdit,
+            description: "Quality check of the finished cut, as a viewer sees it. Renders the composited timeline at the moments that usually go wrong (0.5 s for the hook, every title once settled and mid-entrance, plus even samples) and returns ONE annotated contact sheet (yellow = text boxes, green = captions, red = faces, magenta = hands and what they hold, cyan = salient objects, dashed = feed safe area) with measurements per text layer: box, contrast ratio against what is behind it, visible share of the letters (behind-subject titles), saliency under the box, share of a face covered, and share of the hands-and-held-object zone covered (the product being shown). Also reports the cut rhythm (shot lengths, cuts on the music's beats when detect_beats ran on it), black gaps, and the opening. `issues` lists concrete faults with a fix; `clearBands` gives the y centers where text covers the least. Call it before saying an edit is done, fix every issue, and call it again (at most twice).",
+            inputSchema: objectSchema(
+                properties: [
+                    "startFrame": ["type": "integer", "description": "Optional window start (default 0)."],
+                    "endFrame": ["type": "integer", "description": "Optional window end, exclusive (default the timeline end)."],
+                    "maxFrames": ["type": "integer", "description": "Even samples added to the targeted frames (default 6; at most 12 frames in total)."],
                 ]
             )
         ),
@@ -1619,7 +1634,29 @@ enum ToolDefinitions {
         )
     )
 
-    static let mcpServer: [AgentTool] = (all + library + [manageProject]).map { $0.withScopeParameters(includeProject: true) }
+    static let mcpServer: [AgentTool] = (all + library + [manageProject] + debugOnly).map { $0.withScopeParameters(includeProject: true) }
+    #if DEBUG
+    private static let debugOnly: [AgentTool] = [
+        AgentTool(
+            name: .runAgentPrompt,
+            description: "Debug builds only. Runs a prompt through this project's built-in agent (same instructions, tools and server as the chat panel) in a fresh chat. action='start' returns runId; action='status' with waitSeconds (max 540) blocks until the run ends or the wait expires and returns state, the transcript (assistant text, tool calls, truncated results) and, when exportPath was given at start, the exported mp4 path; action='cancel' stops it.",
+            inputSchema: objectSchema(
+                properties: [
+                    "action": ["type": "string", "enum": ["start", "status", "cancel"], "description": "Default start."],
+                    "prompt": ["type": "string", "description": "start: the user message."],
+                    "model": ["type": "string", "description": "start: agent model id (default the app's default model)."],
+                    "exportPath": ["type": "string", "description": "start: when the agent finishes, export H.264 1080p of the active timeline to this path."],
+                    "runId": ["type": "string", "description": "status / cancel: the run."],
+                    "waitSeconds": ["type": "integer", "description": "Block up to this many seconds for the run to end (default 0)."],
+                    "transcriptLimit": ["type": "integer", "description": "Characters kept per tool input/result in the transcript (default 400)."],
+                ]
+            )
+        ),
+    ]
+    #else
+    private static let debugOnly: [AgentTool] = []
+    #endif
+
     static let inAppAgent: [AgentTool] = (all + library).map { $0.withScopeParameters(includeProject: false) }
 
     private static func textTransformProperties() -> [String: [String: Any]] {

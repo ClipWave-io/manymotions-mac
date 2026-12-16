@@ -22,7 +22,7 @@ White bar above the video with black caption text, like the classic reposted mem
 1. `get_timeline`: read fps, canvas, and `canGenerate`. If the canvas is not 9:16, call `set_project_settings` with `{"aspectRatio": "9:16", "quality": "1080p"}` before placing anything.
 2. `get_media`: sort the footage into roles (one clip). Note durations and `hasAudio`. If the project is empty, check `get_assets` for the user's brand and music files, then ask for footage rather than inventing it.
 3. `apply_layout` with `layout: "top_bottom"` and one slot per source (a white matte (import_media matte #FFFFFF) in top, clip in bottom). Use `anchorY` around 0.35 on faces so foreheads are not cropped. 
-4. Caption: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "me pretending to understand the meeting", "transform": {"y": 0.1}, "style": {"fontName": "Helvetica", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "off"}` over the whole clip.
+4. Caption: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "me pretending to understand the meeting", "transform": {"y": 0.1}, "style": {"fontName": "Helvetica", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "off"}` over the whole clip. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 
 ## Notes
 - Text color #000000, no shadow, size about 64% of the template title size, left aligned at x 0.06.

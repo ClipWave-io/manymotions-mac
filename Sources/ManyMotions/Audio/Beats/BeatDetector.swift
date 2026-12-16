@@ -90,7 +90,9 @@ final class BeatDetector: @unchecked Sendable {
         }
     }
 
-    init(computeUnits: MLComputeUnits = .all) throws {
+    // CPU: ~0.15 s per 30 s chunk and a sub-second load; the Neural Engine path first compiles the model
+    // in the system ANE service, which stalled for over 10 minutes on a fresh build.
+    init(computeUnits: MLComputeUnits = .cpuOnly) throws {
         guard let url = Self.modelURL() else {
             throw DetectError.modelMissing
         }

@@ -24,7 +24,7 @@ Two halves labelled Expectation and Reality, the second arriving with a whip. Us
 3. Place the footage in story order with `add_clips`: expectation, reality.
 4. Trim each clip to 3-5 s with `source: [start, end]`, keeping the moment of action, not the run-up.
 5. `add_transitions` with type `whip_pan` (durationFrames ≈ 0.3 s, `direction` following the movement) between the two.
-6. Labels: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "EXPECTATION", "transform": {"y": 0.1}, "style": {"fontName": "Poppins-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "popIn"}` over the first clip (second entry REALITY over the second clip).
+6. Labels: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "EXPECTATION", "transform": {"y": 0.1}, "style": {"fontName": "Poppins-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "popIn"}` over the first clip (second entry REALITY over the second clip). Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

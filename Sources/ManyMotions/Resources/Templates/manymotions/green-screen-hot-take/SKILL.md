@@ -27,7 +27,7 @@ Creator cut out over a screenshot or article, pointing at the subject. Use for c
 6. `get_transcript` (granularity `segments` first) to find the best take of each line. Drop false starts and repeated takes with `remove_words` by index ranges, then remove fillers with `remove_words` `matches: ["um", "uh"]` and `cutAggressiveness: "tight"`.
 7. `remove_silence` with `scope: "internal"` and `minimumPauseSeconds: 0.35` to keep the pace up; then `scope: "leading"` so the first word lands on frame 0.
 8. `apply_motion` preset `ken_burns` on the screenshot (slow, direction up).
-9. `add_captions` with `{"preset": "boxed", "transform": {"y": 0.7}}`. Keep the preset's typography; only move `transform.y` if something else owns that band.
+9. `add_captions` with `{"preset": "boxed", "transform": {"y": 0.7}}`. Keep the preset's typography. If the speaker's face or the product sits in that band (check `inspect_media` or `review_edit`), move the whole group's `transform.y` to a clear band with `update_text`.
 
 ## Notes
 - Cut the creator out with `manage_masks` `create` type `magic` prompt `person` and `removesBackground: true`, then scale them to 0.55 at the bottom with `set_clip_properties` transform.

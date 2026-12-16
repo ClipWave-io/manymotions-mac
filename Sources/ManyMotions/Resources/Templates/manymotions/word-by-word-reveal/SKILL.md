@@ -23,7 +23,7 @@ A single statement revealed one word at a time, centred, over a calm background.
 2. `get_media`: sort the footage into roles (background clip or matte). Note durations and `hasAudio`. If the project is empty, check `get_assets` for the user's brand and music files, then ask for footage rather than inventing it.
 3. Place the footage in story order with `add_clips`: hook shot first, then the body, then the closing shot.
 4. Trim each clip to the whole statement with `source: [start, end]`, keeping the moment of action, not the run-up.
-5. Statement: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "We build tools\nfor people who make things", "transform": {"y": 0.45}, "style": {"fontName": "Poppins-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "wordPop"}` over the whole clip.
+5. Statement: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "We build tools\nfor people who make things", "transform": {"y": 0.45}, "style": {"fontName": "Poppins-Bold", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "wordPop"}` over the whole clip. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

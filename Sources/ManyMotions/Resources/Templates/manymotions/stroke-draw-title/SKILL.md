@@ -21,7 +21,7 @@ A marker-style title that draws itself on. Use for playful intros and craft or k
 ## Steps
 1. `get_timeline`: read fps, canvas, and `canGenerate`. If the canvas is not 16:9, call `set_project_settings` with `{"aspectRatio": "16:9", "quality": "1080p"}` before placing anything.
 2. `get_media`: sort the footage into roles (background clip). Note durations and `hasAudio`. If the project is empty, check `get_assets` for the user's brand and music files, then ask for footage rather than inventing it.
-3. Title: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "Summer Crafts", "transform": {"y": 0.5}, "style": {"fontName": "PermanentMarker-Regular", "fontSize": 120, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "strokeDraw"}` over the first 4 s.
+3. Title: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "Summer Crafts", "transform": {"y": 0.5}, "style": {"fontName": "PermanentMarker-Regular", "fontSize": 120, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "strokeDraw"}` over the first 4 s. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

@@ -25,7 +25,7 @@ Short channel intro: three quick shots on the beat, channel name slam, done in u
 4. `detect_beats` on the music's mediaRef. Cut on every beat: convert each time to frames (seconds × fps).
 5. Lay the visuals end to end with `add_clips`, each entry's `startFrame`/`endFrame` spanning one beat interval (one downbeat per shot, two for the opening and closing shots). Use `source` to pick each shot's best moment.
 6. `add_transitions` with type `zoom` (durationFrames ≈ 0.3 s, `direction` following the movement) at every cut.
-7. Channel name: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "BUILD WITH ME", "transform": {"y": 0.5}, "style": {"fontName": "Anton-Regular", "fontSize": 120, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "punchIn"}` over the last 2 s.
+7. Channel name: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "BUILD WITH ME", "transform": {"y": 0.5}, "style": {"fontName": "Anton-Regular", "fontSize": 120, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "punchIn"}` over the last 2 s. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 
 ## Adapting to new footage
 - Text in quotes is a placeholder: rewrite it from the user's footage, product, and words. Never invent prices, stats, names, or claims.

@@ -77,6 +77,8 @@ final class AgentService {
         }
     }
 
+    static let maxTurnsPerMessage = 60
+
     func snapshotRunSettings() -> AgentRunSettings {
         AgentRunSettings(model: model, reasoningEffort: reasoningEffort)
     }
@@ -389,6 +391,20 @@ final class AgentService {
         )
     }
 
+    /// Runs `text` in a fresh chat with `settings` and returns when the agent stops (headless eval runner).
+    func runPrompt(_ text: String, settings: AgentRunSettings) async -> AgentServiceError? {
+        newChat()
+        guard let conversationID = currentSessionId else { return .upstream("Chat session unavailable.") }
+        messages.append(AgentMessage(role: .user, blocks: [.text(text)]))
+        streamError = nil
+        isStreaming = true
+        await runLoop(conversationID: conversationID, traceID: UUID(), settings: settings)
+        isStreaming = false
+        syncMessagesIntoCurrentSession()
+        onSessionsChanged?()
+        return streamError
+    }
+
     func postSystemNotice(_ text: String) {
         messages.append(AgentMessage(role: .system, blocks: [.text(text)]))
         syncMessagesIntoCurrentSession()
@@ -440,7 +456,14 @@ final class AgentService {
             AgentToolSchema(name: $0.name.rawValue, description: $0.description, inputSchema: $0.inputSchema)
         }
 
+        var turns = 0
         loop: while !Task.isCancelled {
+            turns += 1
+            // Every turn is billed; a run that loops this long is stuck, not working.
+            guard turns <= Self.maxTurnsPerMessage else {
+                streamError = .upstream(L10n.string("The assistant stopped after \(Self.maxTurnsPerMessage) steps. Ask it to continue if the edit isn't finished."))
+                break loop
+            }
             resolveOrphanToolUses()
             let apiMsgs = await apiMessages()
             guard let inputMessageID = messages.last(where: { $0.role == .user })?.id else {

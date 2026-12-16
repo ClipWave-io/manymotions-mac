@@ -24,7 +24,7 @@ Progress montage from day 1 to day N with date stamps, ending on the after shot 
 3. Place the music on its own audio track with `add_clips` (or use the user's track; ask if there is none). For generated music: `list_models` type audio, quote with `dryRun: true`, generate only after the user approves the credits.
 4. `detect_beats` on the music's mediaRef. Cut on every beat: convert each time to frames (seconds × fps).
 5. Lay the visuals end to end with `add_clips`, each entry's `startFrame`/`endFrame` spanning one beat interval (one downbeat per shot, two for the opening and closing shots). Use `source` to pick each shot's best moment.
-6. Date stamps: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "DAY 1", "transform": {"y": 0.1}, "style": {"fontName": "BebasNeue-Regular", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "popIn"}` over each clip.
+6. Date stamps: `add_texts` entry `{"startFrame": {start}, "endFrame": {end}, "content": "DAY 1", "transform": {"y": 0.1}, "style": {"fontName": "BebasNeue-Regular", "fontSize": 72, "color": "#FFFFFF", "bold": true, "shadow": {"enabled": true, "opacity": 0.55, "offset": {"x": 0, "y": 4}, "blur": 12}}, "animation": "popIn"}` over each clip. Time every entry to its moment: the frame its words are spoken (`get_transcript` words) or, over music, a beat from `detect_beats`; never start inside a spoken word, never hold it over unrelated lines.
 7. `apply_motion` preset `shake`, `durationFrames: 10` on the after reveal.
 
 ## Adapting to new footage
