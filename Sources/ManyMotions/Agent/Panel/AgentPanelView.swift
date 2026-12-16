@@ -4,51 +4,6 @@ import SwiftUI
 struct AgentPanelView: View {
     @Environment(EditorViewModel.self) var editor
 
-    private static let starterPrompts: [AgentStarterPrompt] = [
-        AgentStarterPrompt(
-            id: "keep_best_takes",
-            title: L10n.string("Keep the best takes"),
-            systemImage: "scissors",
-            prompt: "Tighten this edit. Keep the strongest takes, cut filler words and long silences, and leave a clean continuous cut."
-        ),
-        AgentStarterPrompt(
-            id: "sync_multicam",
-            title: L10n.string("Sync my multicam"),
-            systemImage: "rectangle.on.rectangle.angled",
-            prompt: "Set up my multicam. Group the matching camera angles with their audio, verify sync, and leave it ready to switch."
-        ),
-        AgentStarterPrompt(
-            id: "generate_broll",
-            title: L10n.string("Generate B-roll"),
-            systemImage: "film",
-            prompt: "Generate B-roll that fits this edit. Find moments that need cutaways, create matching shots, and place them where they support the story."
-        ),
-        AgentStarterPrompt(
-            id: "score_timeline",
-            title: L10n.string("Score my timeline"),
-            systemImage: "music.note",
-            prompt: "Generate music for this timeline. Match the mood and length, then place it on an audio track synced to the edit."
-        ),
-        AgentStarterPrompt(
-            id: "cut_to_beat",
-            title: L10n.string("Cut to the beat"),
-            systemImage: "metronome",
-            prompt: "Assemble my clips to the beat of a song. Detect the beats and cut or place clips so the edit hits the rhythm."
-        ),
-        AgentStarterPrompt(
-            id: "add_captions",
-            title: L10n.string("Add captions"),
-            systemImage: "captions.bubble",
-            prompt: "Add captions to this timeline. Transcribe the dialogue, phrase it for readability, and place text clips locked to the speech."
-        ),
-        AgentStarterPrompt(
-            id: "make_vertical_shorts",
-            title: L10n.string("Make vertical shorts"),
-            systemImage: "rectangle.portrait",
-            prompt: "Find the strongest moments in this video and turn each into a short-form vertical clip. Create multiple 9:16 timelines, reframe for vertical, and keep every clip tight and self-contained."
-        ),
-    ]
-
     private var service: AgentService { editor.agentService }
 
     private var canSend: Bool {
@@ -68,6 +23,8 @@ struct AgentPanelView: View {
     private var floatingTabBar: some View {
         GlassEffectContainer {
             HStack(spacing: AppTheme.Spacing.xs) {
+                MimiBadge(busy: service.isStreaming)
+                    .padding(.trailing, AppTheme.Spacing.xs)
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: AppTheme.Spacing.xs) {
@@ -267,12 +224,17 @@ struct AgentPanelView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: AppTheme.Spacing.xl) {
                     let results = toolResults
+                    let avatars = Self.avatarMessageIds(service.messages)
                     ForEach(service.messages) { msg in
-                        AgentMessageView(message: msg, toolResults: results)
+                        AgentMessageView(message: msg, toolResults: results, showsAvatar: avatars.contains(msg.id))
                             .id(msg.id)
                     }
                     if service.isStreaming {
-                        ThinkingDots().id("streaming-indicator")
+                        HStack(spacing: 10) {
+                            MimiOrb(size: 22, busy: true)
+                            ThinkingDots()
+                        }
+                        .id("streaming-indicator")
                     }
                     errorBanner
                         .padding(.top, AppTheme.Spacing.sm)
@@ -385,25 +347,45 @@ struct AgentPanelView: View {
     @ViewBuilder
     private var emptyState: some View {
         if service.canStream {
-            VStack(spacing: AppTheme.Spacing.smMd) {
-                Text(L10n.string("Ask anything, or start with:"))
-                    .font(.system(size: AppTheme.FontSize.smMd, weight: AppTheme.FontWeight.medium))
-                    .foregroundStyle(AppTheme.Text.secondaryColor)
-                    .multilineTextAlignment(.center)
-                VStack(spacing: AppTheme.Spacing.xs) {
-                    ForEach(Self.starterPrompts) { starterPrompt in
-                        AgentStarterPromptButton(starterPrompt: starterPrompt) {
-                            Analytics.capture(.agentStarterPromptClicked, properties: [
-                                "starter_prompt": starterPrompt.id,
-                            ])
-                            populatePrompt(starterPrompt.prompt)
-                        }
-                    }
-                }
+            MimiWelcomeView(
+                firstName: MimiProfile.shared.firstName ?? AccountService.shared.account?.user.firstName,
+                factsCount: MimiProfile.shared.factsCount
+            ) { starter in
+                Analytics.capture(.agentStarterPromptClicked, properties: [
+                    "starter_prompt": starter.id,
+                ])
+                // As on the website, a starter is sent at once.
+                service.send(text: starter.prompt, mentions: [])
             }
+            .task { await MimiProfile.shared.refresh() }
         } else {
-            missingKeyState
+            VStack(spacing: AppTheme.Spacing.lg) {
+                MimiOrb(size: 64)
+                missingKeyState
+            }
         }
+    }
+
+    /// Mimi's small orb sits on the first assistant message after each thing the user typed.
+    static func avatarMessageIds(_ messages: [AgentMessage]) -> Set<AgentMessage.ID> {
+        var ids = Set<AgentMessage.ID>()
+        var awaitingReply = true
+        for msg in messages {
+            switch msg.role {
+            case .user:
+                if msg.blocks.contains(where: { if case .text = $0 { return true } else { return false } }) {
+                    awaitingReply = true
+                }
+            case .assistant:
+                if awaitingReply {
+                    ids.insert(msg.id)
+                    awaitingReply = false
+                }
+            case .system:
+                break
+            }
+        }
+        return ids
     }
 
     @ViewBuilder
@@ -516,11 +498,6 @@ struct AgentPanelView: View {
         service.draft = ""
         service.mentions.removeAll()
     }
-
-    private func populatePrompt(_ prompt: String) {
-        service.draft = prompt
-        service.mentions.removeAll()
-    }
 }
 
 private struct AgentOverlayScrollerStyle: NSViewRepresentable {
@@ -549,42 +526,6 @@ private final class AgentOverlayScrollerProbe: NSView {
             }
             ancestor = current.superview
         }
-    }
-}
-
-private struct AgentStarterPrompt: Identifiable {
-    let id: String
-    let title: String
-    let systemImage: String
-    let prompt: String
-}
-
-private struct AgentStarterPromptButton: View {
-    let starterPrompt: AgentStarterPrompt
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: AppTheme.Spacing.sm) {
-                Image(systemName: starterPrompt.systemImage)
-                    .font(.system(size: AppTheme.FontSize.smMd, weight: AppTheme.FontWeight.medium))
-                    .foregroundStyle(AppTheme.Text.tertiaryColor)
-                    .frame(width: AppTheme.IconSize.smMd, height: AppTheme.IconSize.smMd)
-                Text(starterPrompt.title)
-                    .font(.system(size: AppTheme.FontSize.smMd, weight: AppTheme.FontWeight.medium))
-                    .foregroundStyle(AppTheme.Text.primaryColor)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, AppTheme.Spacing.md)
-            .padding(.vertical, AppTheme.Spacing.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .hoverHighlight(cornerRadius: AppTheme.Radius.lg)
-            .glassEffect(.regular, in: .rect(cornerRadius: AppTheme.Radius.lg))
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .help(L10n.string("Fill prompt"))
     }
 }
 
