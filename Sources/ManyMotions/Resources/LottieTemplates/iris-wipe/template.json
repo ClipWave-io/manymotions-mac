@@ -1,0 +1,23 @@
+{
+ "id": "iris-wipe",
+ "engine": "lottie",
+ "component": "iris-wipe",
+ "title": "Iris Wipe",
+ "category": "Transition",
+ "tags": [
+  "transition",
+  "cut"
+ ],
+ "kind": "overlay",
+ "seconds": 1.0,
+ "description": "A disc grows to cover the frame, then opens from the centre; place it centred on a cut.",
+ "fields": [
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {},
+ "maxChars": {},
+ "instructions": "Transparent transition. Centre it on a cut: it covers the frame at its midpoint and reveals the next shot.",
+ "retime": false
+}

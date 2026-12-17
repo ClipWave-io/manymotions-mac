@@ -1,0 +1,29 @@
+{
+ "id": "typewriter",
+ "engine": "lottie",
+ "component": "typewriter",
+ "title": "Typewriter",
+ "category": "Title",
+ "tags": [
+  "hook",
+  "question",
+  "prompt"
+ ],
+ "kind": "full",
+ "seconds": 4.5,
+ "description": "A single line types out with a caret, then holds; for hooks, prompts and questions.",
+ "fields": [
+  "title",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "title": "Your idea, typed out live."
+ },
+ "maxChars": {
+  "title": 40
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

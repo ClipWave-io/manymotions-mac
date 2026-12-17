@@ -141,12 +141,14 @@ struct TextAnimation: Codable, Sendable, Equatable {
 
         /// Entrance length as a multiple of `perWordFrames`.
         var entranceScale: Double {
+            // × perWordFrames (6 = 200 ms at 30 fps): 0.4–0.9 s entrances.
             switch self {
-            case .bounce, .flip, .maskWipe: 3
-            case .elastic: 4
-            case .blurIn: 2.5
+            case .elastic: 4.5
+            case .bounce: 4
+            case .flip: 3.5
+            case .maskWipe, .slideIn, .slideUp, .blurIn: 3
+            case .popIn, .punchIn: 2.5
             case .glitch, .fadeIn: 2
-            case .punchIn, .slideIn: 1.5
             default: 1
             }
         }

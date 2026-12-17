@@ -1,0 +1,32 @@
+{
+ "id": "social-follow",
+ "engine": "lottie",
+ "component": "social-follow",
+ "title": "Follow Tag",
+ "category": "Layout",
+ "tags": [
+  "social",
+  "cta",
+  "creator"
+ ],
+ "kind": "overlay",
+ "seconds": 4,
+ "description": "A handle pill springs up and its Follow button taps; for social calls to action.",
+ "fields": [
+  "name",
+  "label",
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {
+  "name": "@manymotions",
+  "label": "Follow"
+ },
+ "maxChars": {
+  "name": 22,
+  "label": 10
+ },
+ "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+ "retime": true
+}

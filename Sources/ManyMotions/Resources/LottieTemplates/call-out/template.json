@@ -1,0 +1,29 @@
+{
+ "id": "call-out",
+ "engine": "lottie",
+ "component": "call-out",
+ "title": "Call-out",
+ "category": "Layout",
+ "tags": [
+  "pointer",
+  "annotation",
+  "product"
+ ],
+ "kind": "overlay",
+ "seconds": 4,
+ "description": "A ring draws around a point with a line to a label; for pointing at a detail.",
+ "fields": [
+  "label",
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {
+  "label": "New feature"
+ },
+ "maxChars": {
+  "label": 22
+ },
+ "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+ "retime": true
+}

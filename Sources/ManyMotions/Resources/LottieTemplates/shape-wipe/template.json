@@ -1,0 +1,23 @@
+{
+ "id": "shape-wipe",
+ "engine": "lottie",
+ "component": "shape-wipe",
+ "title": "Shape Wipe",
+ "category": "Transition",
+ "tags": [
+  "transition",
+  "cut"
+ ],
+ "kind": "overlay",
+ "seconds": 1.2,
+ "description": "Three slanted panels sweep across and off; place it centred on a cut.",
+ "fields": [
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {},
+ "maxChars": {},
+ "instructions": "Transparent transition. Centre it on a cut: it covers the frame at its midpoint and reveals the next shot.",
+ "retime": false
+}

@@ -1,10 +1,11 @@
 import Foundation
 
-/// get_motion_templates / apply_motion_template: rendered motion graphics (Remotion compositions) placed as clips.
+/// get_motion_templates / apply_motion_template: motion graphics placed as clips — native Lottie templates,
+/// plus Remotion compositions when that optional renderer is switched on.
 extension ToolExecutor {
     nonisolated static let motionPropKeys: Set<String> = [
         "title", "subtitle", "label", "items", "value", "prefix", "suffix", "highlight", "name", "role", "url",
-        "accent", "background", "ink", "font", "transparent",
+        "accent", "background", "ink", "font", "transparent", "plate", "plateInk",
     ]
 
     func getMotionTemplates(_ args: [String: Any]) throws -> ToolResult {
@@ -43,7 +44,7 @@ extension ToolExecutor {
         var payload: [String: Any] = [
             "id": template.id, "title": template.title, "category": template.category, "kind": template.kind.rawValue,
             "description": template.description, "seconds": template.seconds, "fields": fields,
-            "style": ["accent": "#FF3B30", "background": "#F4F2EE", "ink": "#111111", "font": "Inter", "fonts": ["Inter", "Geist", "Geist Mono", "Playfair", "Space Grotesk", "Anton"]],
+            "style": ["accent": "#E02E24", "background": "#F4F2EE", "ink": "#111111", "font": "Inter", "fonts": ["Inter", "Geist", "Geist Mono", "Playfair", "Space Grotesk", "Anton"]],
             "aspects": MotionCatalog.aspects,
         ]
         switch template.kind {
@@ -54,6 +55,15 @@ extension ToolExecutor {
         case .slot: payload["placement"] = "Built around the user's clip: pass clipId (and clipId2 for a second clip). It covers that clip's span on a new top track; the clip's own audio keeps playing underneath."
         }
         if template.fields.contains("items") { payload["itemsFormat"] = "Array of strings; see the example in fields for any 'a|b' or 'a:b' pairs." }
+        if template.isLottie {
+            payload["engine"] = "lottie"
+            payload["style"] = template.kind == .overlay
+                ? ["accent": "#E02E24", "plate": "#FFFFFF", "plateInk": "#111111"]
+                : ["accent": "#E02E24", "background": "#F4F2EE", "ink": "#111111"]
+            if let limits = template.maxChars { payload["maxChars"] = limits }
+            if let instructions = template.instructions { payload["instructions"] = instructions }
+            if template.category == "Transition" { payload["placement"] = "Transparent transition with a fixed length; centre it on a cut." }
+        }
         return payload
     }
 
@@ -64,6 +74,7 @@ extension ToolExecutor {
             throw ToolError("apply_motion_template.id: unknown template. Call get_motion_templates for ids.")
         }
         guard editor.projectURL != nil else { throw ToolError("No project is open.") }
+        if template.isLottie { return try await applyLottieTemplate(editor, template, args) }
 
         var overrides: [String: MotionValue] = [:]
         if let raw = args["props"] {

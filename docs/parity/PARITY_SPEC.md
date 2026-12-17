@@ -22,7 +22,7 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 | `get_account` / `manage_account` / `get_usage` (credits, usage dashboard) | ✅ batch 3 |
 | add_captions: `preset` (27 styles), `lines`, start/end range, trackId | ✅ batch 3 |
 | update_text: `delivery` (clip/line/word), `effect`, `highlight`, `words`, `preset`, `opacity`, `animationEnabled` | ✅ batch 3 |
-| text animations: fadeIn, punchIn, blurIn, slideIn, lineFade, lineRise, lineBlur, wordPop, karaoke | 🟡 batch 2a |
+| text animations: fadeIn, punchIn, blurIn, slideIn, lineFade, lineRise, lineBlur, wordPop, karaoke | ✅ batch 9 retimed to professional curves (expo-out entrances, springs ≤ 12 % overshoot, 30–100 ms staggers) and checked by `TextAnimationMotionTests` |
 | set_keyframes interpolation hold/linear/smooth | 🟡 batch 2a |
 | apply_layout transitions overlay/push/slide with motion/direction/duration | 🟡 batch 2a |
 | export: `target` premiere/resolve, `bitDepth`, AAC/WAV audio | ✅ batch 3 |
@@ -40,7 +40,9 @@ Status: ✅ done · 🟡 in progress · ⬜ todo
 | Magic Mask (+ brush/erase, tracking both ways), shape masks, per-mask effects, text behind subject, background removal | 🟡 batch 2a |
 | Caption presets with per-word styles, lines per caption | ✅ batch 3 |
 | Templates: 100+, gallery on Home and in chat | ✅ batch 3b (112 bundled: 99 ours + 13 palmier-skills) |
-| Motion-graphics templates with live previews (Motion, Layout, Title, Transition, Effects), Templates page with sidebar sections, rendered and placed as clips | ✅ batch 5 (54 Remotion templates in `motion/`, `get_motion_templates` / `apply_motion_template`, renderer downloaded on demand) |
+| Motion-graphics templates with live previews (Motion, Layout, Title, Transition, Effects), Templates page with sidebar sections, rendered and placed as clips | ✅ batch 9: 20 native Lottie templates × 3 aspects (`motion/lottie`, `Resources/LottieTemplates`, vector, preview == export), each a skill with instructions, limits, preview and poster; the 54 Remotion ones only behind `motionTemplatesRemotion` |
+| Agent writes and verifies Lottie (Palmier 1.0.6: "verify a Lottie you wrote looks and moves right") | ✅ batch 9 `check_lottie` (keyframe + rendered-frame checks, sampled frames) |
+| Animation quality harness: every template and text preset checked automatically (motion, safe area, contrast, overlaps, flashing, goldens, preview == export) | ✅ batch 9 (`docs/parity/animation/RESEARCH.md`, `scripts/animation-check.sh`) |
 | Object removal (cloud) | 🟡 server catalogue entries via generate_video/image; cloud smart mask (`manage_masks engine cloud`) mock-tested |
 | Workspace: single window, sidebar with projects + chats; chat history stored locally | ⬜ |
 | Home page: start from prompt / Assets / import Resolve, Premiere, FCP, CapCut project | ⬜ |

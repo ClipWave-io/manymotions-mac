@@ -1,0 +1,37 @@
+{
+ "id": "bar-chart",
+ "engine": "lottie",
+ "component": "bar-chart",
+ "title": "Bar Chart",
+ "category": "Motion",
+ "tags": [
+  "chart",
+  "data",
+  "growth"
+ ],
+ "kind": "full",
+ "seconds": 5,
+ "description": "Up to four bars grow in turn with counted values; the last bar takes the accent.",
+ "fields": [
+  "title",
+  "items",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "title": "Revenue by quarter",
+  "items": [
+   "Q1: 42",
+   "Q2: 58",
+   "Q3: 73",
+   "Q4: 94"
+  ]
+ },
+ "maxChars": {
+  "title": 34,
+  "items": 12
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

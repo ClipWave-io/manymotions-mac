@@ -1,0 +1,675 @@
+{
+ "version": 1,
+ "engine": "lottie",
+ "defaults": {
+  "accent": "#E02E24",
+  "ink": "#111111",
+  "background": "#F4F2EE",
+  "plate": "#FFFFFF",
+  "plateInk": "#111111"
+ },
+ "templates": [
+  {
+   "id": "counter-rise",
+   "engine": "lottie",
+   "component": "counter-rise",
+   "title": "Counter",
+   "category": "Motion",
+   "tags": [
+    "stat",
+    "number",
+    "milestone",
+    "data"
+   ],
+   "kind": "full",
+   "seconds": 4.5,
+   "description": "A big number counts up with a label above and an accent rule; for stats and milestones.",
+   "fields": [
+    "label",
+    "value",
+    "prefix",
+    "suffix",
+    "subtitle",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "label": "MONTHLY ACTIVE USERS",
+    "value": 120000,
+    "prefix": "",
+    "suffix": "+",
+    "subtitle": "and growing every week"
+   },
+   "maxChars": {
+    "label": 32,
+    "subtitle": 40,
+    "prefix": 3,
+    "suffix": 4
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "bar-chart",
+   "engine": "lottie",
+   "component": "bar-chart",
+   "title": "Bar Chart",
+   "category": "Motion",
+   "tags": [
+    "chart",
+    "data",
+    "growth"
+   ],
+   "kind": "full",
+   "seconds": 5,
+   "description": "Up to four bars grow in turn with counted values; the last bar takes the accent.",
+   "fields": [
+    "title",
+    "items",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Revenue by quarter",
+    "items": [
+     "Q1: 42",
+     "Q2: 58",
+     "Q3: 73",
+     "Q4: 94"
+    ]
+   },
+   "maxChars": {
+    "title": 34,
+    "items": 12
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "donut-stat",
+   "engine": "lottie",
+   "component": "donut-stat",
+   "title": "Donut Stat",
+   "category": "Motion",
+   "tags": [
+    "percent",
+    "stat",
+    "data"
+   ],
+   "kind": "full",
+   "seconds": 4.5,
+   "description": "A ring fills to a percentage while the number counts; for a single share or rate.",
+   "fields": [
+    "value",
+    "suffix",
+    "label",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "value": 72,
+    "suffix": "%",
+    "label": "of customers renew"
+   },
+   "maxChars": {
+    "label": 36,
+    "suffix": 2
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "progress-steps",
+   "engine": "lottie",
+   "component": "progress-steps",
+   "title": "Steps",
+   "category": "Motion",
+   "tags": [
+    "process",
+    "explainer",
+    "tutorial"
+   ],
+   "kind": "full",
+   "seconds": 5,
+   "description": "Two to four numbered steps join along a drawn line; for how-it-works explainers.",
+   "fields": [
+    "title",
+    "items",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "How it works",
+    "items": [
+     "Upload",
+     "Pick a look",
+     "Review",
+     "Export"
+    ]
+   },
+   "maxChars": {
+    "title": 28,
+    "items": 14
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "checklist",
+   "engine": "lottie",
+   "component": "checklist",
+   "title": "Checklist",
+   "category": "Motion",
+   "tags": [
+    "tips",
+    "list",
+    "recap"
+   ],
+   "kind": "full",
+   "seconds": 5,
+   "description": "Up to four items tick off one after another; for tips, requirements and recaps.",
+   "fields": [
+    "title",
+    "items",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Before you post",
+    "items": [
+     "Hook in the first second",
+     "Captions on",
+     "Sound checked",
+     "Clear call to action"
+    ]
+   },
+   "maxChars": {
+    "title": 28,
+    "items": 28
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "word-build",
+   "engine": "lottie",
+   "component": "word-build",
+   "title": "Word Build",
+   "category": "Title",
+   "tags": [
+    "headline",
+    "hook",
+    "kinetic"
+   ],
+   "kind": "full",
+   "seconds": 4,
+   "description": "A headline of up to six words rises word by word from a mask; one word can take the accent.",
+   "fields": [
+    "title",
+    "highlight",
+    "subtitle",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Make every second count",
+    "highlight": "count",
+    "subtitle": ""
+   },
+   "maxChars": {
+    "title": 40,
+    "subtitle": 48
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "typewriter",
+   "engine": "lottie",
+   "component": "typewriter",
+   "title": "Typewriter",
+   "category": "Title",
+   "tags": [
+    "hook",
+    "question",
+    "prompt"
+   ],
+   "kind": "full",
+   "seconds": 4.5,
+   "description": "A single line types out with a caret, then holds; for hooks, prompts and questions.",
+   "fields": [
+    "title",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Your idea, typed out live."
+   },
+   "maxChars": {
+    "title": 40
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "chapter-card",
+   "engine": "lottie",
+   "component": "chapter-card",
+   "title": "Chapter Card",
+   "category": "Title",
+   "tags": [
+    "chapter",
+    "section",
+    "youtube"
+   ],
+   "kind": "full",
+   "seconds": 4,
+   "description": "A large chapter number, a drawn rule and a title; for sections of long videos.",
+   "fields": [
+    "label",
+    "title",
+    "subtitle",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "label": "01",
+    "title": "The first cut",
+    "subtitle": "Where every edit starts"
+   },
+   "maxChars": {
+    "label": 3,
+    "title": 26,
+    "subtitle": 40
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "quote-card",
+   "engine": "lottie",
+   "component": "quote-card",
+   "title": "Quote",
+   "category": "Title",
+   "tags": [
+    "testimonial",
+    "quote",
+    "review"
+   ],
+   "kind": "full",
+   "seconds": 5,
+   "description": "A quote on a card with a large quotation mark and the author; for testimonials and quotes.",
+   "fields": [
+    "title",
+    "name",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Simplicity is the ultimate sophistication.",
+    "name": "— Leonardo da Vinci"
+   },
+   "maxChars": {
+    "title": 90,
+    "name": 36
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "end-card",
+   "engine": "lottie",
+   "component": "end-card",
+   "title": "End Card",
+   "category": "Title",
+   "tags": [
+    "cta",
+    "outro",
+    "ad"
+   ],
+   "kind": "full",
+   "seconds": 4.5,
+   "description": "A closing line with a call-to-action button and a URL; for the last seconds of an ad.",
+   "fields": [
+    "title",
+    "label",
+    "url",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Start creating today",
+    "label": "Try it free",
+    "url": "manymotions.com"
+   },
+   "maxChars": {
+    "title": 28,
+    "label": 18,
+    "url": 32
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "marker-highlight",
+   "engine": "lottie",
+   "component": "marker-highlight",
+   "title": "Marker Highlight",
+   "category": "Title",
+   "tags": [
+    "headline",
+    "emphasis"
+   ],
+   "kind": "full",
+   "seconds": 4,
+   "description": "Two lines; a highlighter sweeps behind the second; for a key phrase.",
+   "fields": [
+    "title",
+    "highlight",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Edit faster with",
+    "highlight": "one prompt"
+   },
+   "maxChars": {
+    "title": 24,
+    "highlight": 18
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "lower-third",
+   "engine": "lottie",
+   "component": "lower-third",
+   "title": "Lower Third",
+   "category": "Layout",
+   "tags": [
+    "name",
+    "interview",
+    "talking head"
+   ],
+   "kind": "overlay",
+   "seconds": 5,
+   "description": "Name and role on a plate with an accent bar, bottom left; for interviews and talking heads.",
+   "fields": [
+    "name",
+    "role",
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {
+    "name": "Maya Fernandez",
+    "role": "Founder, Studio North"
+   },
+   "maxChars": {
+    "name": 26,
+    "role": 34
+   },
+   "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+   "retime": true
+  },
+  {
+   "id": "news-bar",
+   "engine": "lottie",
+   "component": "news-bar",
+   "title": "News Bar",
+   "category": "Layout",
+   "tags": [
+    "news",
+    "announcement",
+    "update"
+   ],
+   "kind": "overlay",
+   "seconds": 5,
+   "description": "A full-width bar with a coloured tag and a headline; for announcements and updates.",
+   "fields": [
+    "label",
+    "title",
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {
+    "label": "BREAKING",
+    "title": "New update rolls out to every creator today"
+   },
+   "maxChars": {
+    "label": 12,
+    "title": 52
+   },
+   "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+   "retime": true
+  },
+  {
+   "id": "call-out",
+   "engine": "lottie",
+   "component": "call-out",
+   "title": "Call-out",
+   "category": "Layout",
+   "tags": [
+    "pointer",
+    "annotation",
+    "product"
+   ],
+   "kind": "overlay",
+   "seconds": 4,
+   "description": "A ring draws around a point with a line to a label; for pointing at a detail.",
+   "fields": [
+    "label",
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {
+    "label": "New feature"
+   },
+   "maxChars": {
+    "label": 22
+   },
+   "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+   "retime": true
+  },
+  {
+   "id": "social-follow",
+   "engine": "lottie",
+   "component": "social-follow",
+   "title": "Follow Tag",
+   "category": "Layout",
+   "tags": [
+    "social",
+    "cta",
+    "creator"
+   ],
+   "kind": "overlay",
+   "seconds": 4,
+   "description": "A handle pill springs up and its Follow button taps; for social calls to action.",
+   "fields": [
+    "name",
+    "label",
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {
+    "name": "@manymotions",
+    "label": "Follow"
+   },
+   "maxChars": {
+    "name": 22,
+    "label": 10
+   },
+   "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+   "retime": true
+  },
+  {
+   "id": "comment-pops",
+   "engine": "lottie",
+   "component": "comment-pops",
+   "title": "Comment Pops",
+   "category": "Layout",
+   "tags": [
+    "social",
+    "comments",
+    "proof"
+   ],
+   "kind": "overlay",
+   "seconds": 5,
+   "description": "Up to three comment bubbles pop in and stack; for social proof and reactions.",
+   "fields": [
+    "items",
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {
+    "items": [
+     "this is so clean",
+     "how did you make this??",
+     "saving this one"
+    ]
+   },
+   "maxChars": {
+    "items": 30
+   },
+   "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+   "retime": true
+  },
+  {
+   "id": "presenter-panel",
+   "engine": "lottie",
+   "component": "presenter-panel",
+   "title": "Presenter Panel",
+   "category": "Layout",
+   "tags": [
+    "talking head",
+    "explainer",
+    "split"
+   ],
+   "kind": "overlay",
+   "seconds": 6,
+   "description": "A panel slides over one side of the frame with a title and three points; frame the speaker on the other side.",
+   "fields": [
+    "label",
+    "title",
+    "items",
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {
+    "label": "THREE REASONS",
+    "title": "Why teams switch to us",
+    "items": [
+     "Ships in minutes",
+     "No editing skills needed",
+     "Your brand, every time"
+    ]
+   },
+   "maxChars": {
+    "label": 22,
+    "title": 40,
+    "items": 28
+   },
+   "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+   "retime": true
+  },
+  {
+   "id": "carousel",
+   "engine": "lottie",
+   "component": "carousel",
+   "title": "Carousel",
+   "category": "Motion",
+   "tags": [
+    "options",
+    "features",
+    "list"
+   ],
+   "kind": "full",
+   "seconds": 5,
+   "description": "Four cards slide in, then the row moves to the highlighted card; for options and features.",
+   "fields": [
+    "title",
+    "items",
+    "accent",
+    "ink",
+    "background"
+   ],
+   "props": {
+    "title": "Pick your style",
+    "items": [
+     "Minimal",
+     "Bold",
+     "Cinematic",
+     "Playful"
+    ]
+   },
+   "maxChars": {
+    "title": 28,
+    "items": 16
+   },
+   "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+   "retime": true
+  },
+  {
+   "id": "shape-wipe",
+   "engine": "lottie",
+   "component": "shape-wipe",
+   "title": "Shape Wipe",
+   "category": "Transition",
+   "tags": [
+    "transition",
+    "cut"
+   ],
+   "kind": "overlay",
+   "seconds": 1.2,
+   "description": "Three slanted panels sweep across and off; place it centred on a cut.",
+   "fields": [
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {},
+   "maxChars": {},
+   "instructions": "Transparent transition. Centre it on a cut: it covers the frame at its midpoint and reveals the next shot.",
+   "retime": false
+  },
+  {
+   "id": "iris-wipe",
+   "engine": "lottie",
+   "component": "iris-wipe",
+   "title": "Iris Wipe",
+   "category": "Transition",
+   "tags": [
+    "transition",
+    "cut"
+   ],
+   "kind": "overlay",
+   "seconds": 1.0,
+   "description": "A disc grows to cover the frame, then opens from the centre; place it centred on a cut.",
+   "fields": [
+    "accent",
+    "plate",
+    "plateInk"
+   ],
+   "props": {},
+   "maxChars": {},
+   "instructions": "Transparent transition. Centre it on a cut: it covers the frame at its midpoint and reveals the next shot.",
+   "retime": false
+  }
+ ]
+}

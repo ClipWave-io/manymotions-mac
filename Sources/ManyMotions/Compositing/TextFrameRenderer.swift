@@ -356,7 +356,9 @@ enum TextFrameRenderer {
         let tokens = letters ? Self.letters(in: content) : words(in: content)
         let timings = letters
             ? TextAnimator.letterTimings(count: tokens.count, anim: clip.textAnimation ?? TextAnimation())
-            : tokenTimings(tokens, clip.wordTimings, duration: clip.durationFrames)
+            : (clip.wordTimings?.isEmpty ?? true) && (clip.textAnimation.map(TextAnimator.buildsWordsAsTitle) ?? false)
+                ? titleTokenTimings(tokens, anim: clip.textAnimation ?? TextAnimation(), duration: clip.durationFrames)
+                : tokenTimings(tokens, clip.wordTimings, duration: clip.durationFrames)
         var pens = [PerWordLayout.TokenPen?](repeating: nil, count: tokens.count)
         for (line, origin) in positionedLines(in: ctFrame) {
             let lineRange = CTLineGetStringRange(line)
@@ -636,6 +638,16 @@ enum TextFrameRenderer {
     }
 
     /// Returns one timing per token, aligning transcript spans when token counts differ.
+    /// A title with no transcript builds its words as one gesture (a short stagger), instead of
+    /// spreading them across the clip like spoken words; each word then stays to the end.
+    static func titleTokenTimings(_ tokens: [(range: NSRange, text: String)], anim: TextAnimation, duration: Int) -> [WordTiming] {
+        let stagger = TextAnimator.wordStagger(anim)
+        let duration = max(1, duration)
+        return tokens.indices.map {
+            WordTiming(text: tokens[$0].text, startFrame: min(duration - 1, $0 * stagger), endFrame: duration)
+        }
+    }
+
     static func tokenTimings(_ tokens: [(range: NSRange, text: String)],
                              _ words: [WordTiming]?, duration: Int) -> [WordTiming] {
         guard !tokens.isEmpty else { return [] }
@@ -791,7 +803,7 @@ enum TextFrameRenderer {
         return out
     }
 
-    private static func words(in content: String) -> [(range: NSRange, text: String)] {
+    static func words(in content: String) -> [(range: NSRange, text: String)] {
         let ns = content as NSString
         let ws = CharacterSet.whitespacesAndNewlines
         // A surrogate half (emoji etc.) maps to no scalar — treat it as part of a word, not whitespace.

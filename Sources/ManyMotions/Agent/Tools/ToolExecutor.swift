@@ -480,6 +480,7 @@ final class ToolExecutor {
         case .sendFeedback: return try await sendFeedback(editor, args)
         case .saveSkill: return try await saveSkill(editor, args)
         case .applyMotionTemplate: return try await applyMotionTemplate(editor, args)
+        case .checkLottie: return try await checkLottie(editor, args)
         case .manageProject: return await manageProject(args)
         default:
             throw ToolError("\(tool.rawValue) has no implementation.")

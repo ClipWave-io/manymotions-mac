@@ -1,0 +1,37 @@
+{
+ "id": "progress-steps",
+ "engine": "lottie",
+ "component": "progress-steps",
+ "title": "Steps",
+ "category": "Motion",
+ "tags": [
+  "process",
+  "explainer",
+  "tutorial"
+ ],
+ "kind": "full",
+ "seconds": 5,
+ "description": "Two to four numbered steps join along a drawn line; for how-it-works explainers.",
+ "fields": [
+  "title",
+  "items",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "title": "How it works",
+  "items": [
+   "Upload",
+   "Pick a look",
+   "Review",
+   "Export"
+  ]
+ },
+ "maxChars": {
+  "title": 28,
+  "items": 14
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

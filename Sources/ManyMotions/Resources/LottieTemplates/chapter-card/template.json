@@ -1,0 +1,35 @@
+{
+ "id": "chapter-card",
+ "engine": "lottie",
+ "component": "chapter-card",
+ "title": "Chapter Card",
+ "category": "Title",
+ "tags": [
+  "chapter",
+  "section",
+  "youtube"
+ ],
+ "kind": "full",
+ "seconds": 4,
+ "description": "A large chapter number, a drawn rule and a title; for sections of long videos.",
+ "fields": [
+  "label",
+  "title",
+  "subtitle",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "label": "01",
+  "title": "The first cut",
+  "subtitle": "Where every edit starts"
+ },
+ "maxChars": {
+  "label": 3,
+  "title": 26,
+  "subtitle": 40
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

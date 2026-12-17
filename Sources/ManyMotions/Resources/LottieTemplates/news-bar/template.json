@@ -1,0 +1,32 @@
+{
+ "id": "news-bar",
+ "engine": "lottie",
+ "component": "news-bar",
+ "title": "News Bar",
+ "category": "Layout",
+ "tags": [
+  "news",
+  "announcement",
+  "update"
+ ],
+ "kind": "overlay",
+ "seconds": 5,
+ "description": "A full-width bar with a coloured tag and a headline; for announcements and updates.",
+ "fields": [
+  "label",
+  "title",
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {
+  "label": "BREAKING",
+  "title": "New update rolls out to every creator today"
+ },
+ "maxChars": {
+  "label": 12,
+  "title": 52
+ },
+ "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+ "retime": true
+}

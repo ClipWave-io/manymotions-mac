@@ -89,6 +89,7 @@ enum ToolName: String, CaseIterable, Sendable {
     case saveSkill = "save_skill"
     case getMotionTemplates = "get_motion_templates"
     case applyMotionTemplate = "apply_motion_template"
+    case checkLottie = "check_lottie"
     case getAssets = "get_assets"
     case manageAssets = "manage_assets"
     case searchVoices = "search_voices"
@@ -1542,7 +1543,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .getMotionTemplates,
-            description: "List the motion-graphics templates: rendered, animated graphics (counters, charts, word builds, typewriter and scramble titles, checklists, lower thirds, end cards, presenter split-screens, call-outs, comment pop-ups, transitions such as wipes and light leaks, and effects such as confetti or film grain). Categories: Motion, Layout, Title, Transition, Effects. kind tells how one lands: overlay (alpha, sits above footage), full (full-frame graphic), slot (built around the user's clip). With id: that template's editable fields with example values, its placement rule, and the style keys (accent, background, ink, font). Place one with apply_motion_template. These differ from get_skills templates, which are written edit recipes.",
+            description: "List the motion-graphics templates: native vector (Lottie) graphics rendered at the timeline's resolution — counters, bar charts, donut stats, steps, checklists, word builds, typewriter, chapter cards, quotes, end cards, marker highlights, lower thirds, news bars, call-outs, follow tags, comment pops, presenter panels, carousels, and shape / iris wipe transitions. Categories: Motion, Layout, Title, Transition, Effects. kind tells how one lands: overlay (alpha, sits above footage), full (full-frame graphic), slot (built around the user's clip). With id: that template's editable fields with example values, its placement rule, and the style keys (accent, background, ink, font). Place one with apply_motion_template. These differ from get_skills templates, which are written edit recipes.",
             inputSchema: objectSchema(
                 properties: [
                     "id": ["type": "string", "description": "Optional. A template id from the listing."],
@@ -1553,7 +1554,7 @@ enum ToolDefinitions {
         ),
         AgentTool(
             name: .applyMotionTemplate,
-            description: "Render a motion template with your text, numbers and colours and place it on the timeline as a clip on a new top video track. Overlays render as ProRes 4444 with alpha; full-frame ones as H.264 (pass props.transparent true for alpha). Slot templates (split-screen presenter layouts, before/after) take the user's clip with clipId: the render covers that clip's span, the clip's own audio keeps playing underneath, and deleting the rendered clip restores the original. The canvas aspect follows the timeline (16:9, 9:16 or 1:1). Rendering runs locally and takes a few seconds per second of output. Check the result with inspect_timeline. Undo removes the placed clip.",
+            description: "Fill a motion template with your text, numbers and colours and place it on the timeline as a clip on a new top video track. Lottie templates (engine lottie) are vector and transparent where they have no background; the text is checked against the template's character limits and its layout is re-checked (safe area, edges, overlaps) before it is placed — shorten the text if it is refused. Slot templates (split-screen presenter layouts, before/after) take the user's clip with clipId: the render covers that clip's span, the clip's own audio keeps playing underneath, and deleting the rendered clip restores the original. The canvas aspect follows the timeline (16:9, 9:16 or 1:1). Rendering runs locally and takes a few seconds per second of output. Check the result with inspect_timeline. Undo removes the placed clip.",
             inputSchema: objectSchema(
                 properties: [
                     "id": ["type": "string", "description": "Template id from get_motion_templates."],
@@ -1568,6 +1569,19 @@ enum ToolDefinitions {
                     "aspect": ["type": "string", "enum": MotionCatalog.aspects, "description": "Optional. Override the canvas aspect; defaults to the timeline's."],
                 ],
                 required: ["id"]
+            )
+        ),
+        AgentTool(
+            name: .checkLottie,
+            description: "Check a Lottie animation before you place it or after you write one: the same checks the app's test harness runs on every built-in template. Reads the keyframes (pops, linear moves, moves under ~130 ms, speed jumps between keyframes, overshoot over 12 %, expressions and per-character animators lottie-ios cannot play, fonts that are not installed) and renders every frame (frame-to-frame pops and flashing, text outside the safe area or cut off at the edge, text overlapping text, contrast under 4.5:1 or 3:1 for large text, an entrance that has not landed by the hold marker, anything still on screen in the last frame). Returns errors, warnings and sampled frames over grey. Fix every error. Write Lottie text as one text layer per animated word or line with an installed font (Poppins-Bold, Poppins-Regular, Anton-Regular, BebasNeue-Regular); ease entrances with cubic-bezier(0.16,1,0.3,1) over 0.5–0.75 s and exits with (0.32,0,0.67,0) over ~0.4 s.",
+            inputSchema: objectSchema(
+                properties: [
+                    "mediaRef": ["type": "string", "description": "A Lottie (.json) media id in the project."],
+                    "path": ["type": "string", "description": "Absolute path of a Lottie .json file, e.g. one you just wrote."],
+                    "json": ["type": "string", "description": "The Lottie JSON itself."],
+                    "role": ["type": "string", "enum": ["overlay", "full", "transition"], "description": "overlay (default): sits over footage; full: a full-frame card; transition: covers the frame at its midpoint."],
+                    "frames": ["type": "integer", "minimum": 2, "maximum": 12, "description": "Sampled frames to return. Default 6."],
+                ]
             )
         ),
         AgentTool(

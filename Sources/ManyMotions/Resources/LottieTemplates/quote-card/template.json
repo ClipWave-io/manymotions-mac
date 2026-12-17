@@ -1,0 +1,32 @@
+{
+ "id": "quote-card",
+ "engine": "lottie",
+ "component": "quote-card",
+ "title": "Quote",
+ "category": "Title",
+ "tags": [
+  "testimonial",
+  "quote",
+  "review"
+ ],
+ "kind": "full",
+ "seconds": 5,
+ "description": "A quote on a card with a large quotation mark and the author; for testimonials and quotes.",
+ "fields": [
+  "title",
+  "name",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "title": "Simplicity is the ultimate sophistication.",
+  "name": "— Leonardo da Vinci"
+ },
+ "maxChars": {
+  "title": 90,
+  "name": 36
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

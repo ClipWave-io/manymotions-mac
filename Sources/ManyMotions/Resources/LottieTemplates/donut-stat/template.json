@@ -1,0 +1,34 @@
+{
+ "id": "donut-stat",
+ "engine": "lottie",
+ "component": "donut-stat",
+ "title": "Donut Stat",
+ "category": "Motion",
+ "tags": [
+  "percent",
+  "stat",
+  "data"
+ ],
+ "kind": "full",
+ "seconds": 4.5,
+ "description": "A ring fills to a percentage while the number counts; for a single share or rate.",
+ "fields": [
+  "value",
+  "suffix",
+  "label",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "value": 72,
+  "suffix": "%",
+  "label": "of customers renew"
+ },
+ "maxChars": {
+  "label": 36,
+  "suffix": 2
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

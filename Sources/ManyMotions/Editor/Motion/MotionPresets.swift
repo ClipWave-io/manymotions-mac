@@ -149,19 +149,13 @@ enum MotionPresetPlanner {
             plan.keys = keys
             plan.motionBlur = ([(0, 10 * k, .linear), (length, 0, .linear)], 0)
         case .parallaxFloat:
-            let segments = max(2, last / 45)
+            // One continuous drift across the clip. (Chaining smooth keys every 1.5 s stopped the
+            // picture dead at each key — a visible stutter.) Constant motion is the one place for linear.
             let amp = 0.018 * k
-            plan.keys = (0...segments).map { i in
-                let t = Double(i) / Double(segments)
-                let phase = t * .pi * 2 * Double(segments) / 4
-                return MotionKey(
-                    frame: Int((Double(last) * t).rounded()),
-                    dx: sin(phase) * amp,
-                    dy: cos(phase * 0.7) * amp * 0.6,
-                    scale: 1.06 + 0.02 * k * t,
-                    rotation: sin(phase * 0.5) * 0.6 * k
-                )
-            }
+            plan.keys = [
+                MotionKey(frame: 0, dx: -amp, dy: amp * 0.4, scale: 1.06, rotation: -0.3 * k, interpolation: .linear),
+                MotionKey(frame: last, dx: amp, dy: -amp * 0.4, scale: 1.06 + 0.02 * k, rotation: 0.3 * k),
+            ]
         case .glideIn, .glideOut:
             let d = (direction ?? (preset == .glideIn ? .up : .down)).vector
             let travel = 0.18 * k

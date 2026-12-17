@@ -17,7 +17,7 @@ extension ToolName {
         case .manageProject, .listModels, .sendFeedback, .getAccount, .manageAccount, .getUsage, .getSkills, .getMotionTemplates, .searchVoices:
             .none
         case .createTimeline, .manageExports, .getMedia, .searchMedia, .organizeMedia, .undo, .detectBeats,
-             .getAssets, .manageAssets, .runAgentPrompt:
+             .getAssets, .manageAssets, .runAgentPrompt, .checkLottie:
             .project
         case .exportProject, .manageSnapshots, .manageComments, .detectScenes, .setActiveTimeline, .saveSkill:
             .timelineArgument

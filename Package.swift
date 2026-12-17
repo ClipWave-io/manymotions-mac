@@ -70,6 +70,7 @@ let package = Package(
                 .copy("Resources/Changelog"),
                 .copy("Resources/Templates"),
                 .copy("Resources/MotionTemplates"),
+                .copy("Resources/LottieTemplates"),
                 .process("Resources/Localization"),
                 .copy("Resources/Models"),
             ],

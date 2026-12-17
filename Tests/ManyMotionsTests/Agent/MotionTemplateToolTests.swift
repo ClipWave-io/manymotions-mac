@@ -15,10 +15,12 @@ struct MotionTemplateToolTests {
         return try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
 
-    @Test func bundledCatalogHasFortyTemplatesWithPreviews() throws {
+    /// The native Lottie set: fewer templates, each with a preview, a poster and a Lottie per aspect.
+    @Test func bundledCatalogIsTheLottieSetWithPreviews() throws {
         let catalog = MotionCatalog.shared
-        #expect(catalog.templates.count >= 40)
-        #expect(Set(catalog.templates.map(\.category)) == Set(MotionCatalog.categories))
+        #expect((15...25).contains(catalog.templates.count))
+        #expect(catalog.templates.allSatisfy { $0.isLottie })
+        #expect(Set(catalog.templates.map(\.category)).isSubset(of: Set(MotionCatalog.categories)))
         #expect(Set(catalog.templates.map(\.id)).count == catalog.templates.count)
         for template in catalog.templates {
             #expect(!template.description.isEmpty, "\(template.id)")
@@ -46,19 +48,13 @@ struct MotionTemplateToolTests {
         #expect(!rows.isEmpty && rows.allSatisfy { $0["category"] as? String == "Transition" })
         let detail = try await json(executor, "get_motion_templates", ["id": "counter-rise"])
         let fields = try #require(detail["fields"] as? [String: Any])
-        #expect(fields["value"] as? Double == 248000)
+        #expect(fields["value"] as? Double == 120000)
         #expect(detail["kind"] as? String == "full")
+        #expect(detail["engine"] as? String == "lottie")
+        #expect((detail["maxChars"] as? [String: Any])?["label"] != nil)
     }
 
-    @Test func applyRendersAndPlacesTheClipOnANewTopTrack() async throws {
-        let fixture = try await CompositorFixtures.patternVideoURL()
-        let received = JobBox()
-        await MotionRenderer.shared.setStub { job in
-            await received.set(job)
-            try FileManager.default.copyItem(at: fixture, to: job.output)
-        }
-        defer { Task { await MotionRenderer.shared.setStub(nil) } }
-
+    @Test func applyPlacesTheFilledLottieOnANewTopTrack() async throws {
         let (editor, cleanup) = Self.openProject()
         defer { cleanup() }
         let executor = ToolExecutor(editor: editor)
@@ -70,11 +66,8 @@ struct MotionTemplateToolTests {
             "durationFrames": 60,
         ])
         #expect(result["template"] as? String == "lower-third")
-        let job = try #require(await received.job)
-        #expect(job.format == .prores4444)
-        #expect(job.props["name"] == .string("Ada Example"))
-        #expect(job.props["accent"] == .string("#00AAFF"))
-        #expect(job.props["seconds"] == .number(2))
+        #expect((result["format"] as? String)?.hasPrefix("lottie") == true)
+        #expect(result["mediaRef"] is String)
         #expect(editor.timeline.tracks.count == tracksBefore + 1)
         let placed = try #require(editor.timeline.tracks.first?.clips.first)
         #expect(placed.startFrame == 30 && placed.durationFrames == 60)
@@ -88,6 +81,9 @@ struct MotionTemplateToolTests {
         #expect(unknown.isError)
         let slot = await executor.execute(name: "apply_motion_template", args: ["id": "split-words"], source: "agent")
         #expect(slot.isError)
+        let long = await executor.execute(name: "apply_motion_template",
+                                          args: ["id": "lower-third", "props": ["name": String(repeating: "Very Long Name ", count: 4)]], source: "agent")
+        #expect(long.isError, "text over the template's character limit must be refused")
     }
 
     private static func openProject() -> (EditorViewModel, () -> Void) {
@@ -98,8 +94,4 @@ struct MotionTemplateToolTests {
         return (editor, { try? FileManager.default.removeItem(at: root) })
     }
 
-    private actor JobBox {
-        var job: MotionRenderJob?
-        func set(_ job: MotionRenderJob) { self.job = job }
-    }
 }

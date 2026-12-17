@@ -1,0 +1,32 @@
+{
+ "id": "lower-third",
+ "engine": "lottie",
+ "component": "lower-third",
+ "title": "Lower Third",
+ "category": "Layout",
+ "tags": [
+  "name",
+  "interview",
+  "talking head"
+ ],
+ "kind": "overlay",
+ "seconds": 5,
+ "description": "Name and role on a plate with an accent bar, bottom left; for interviews and talking heads.",
+ "fields": [
+  "name",
+  "role",
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {
+  "name": "Maya Fernandez",
+  "role": "Founder, Studio North"
+ },
+ "maxChars": {
+  "name": 26,
+  "role": 34
+ },
+ "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+ "retime": true
+}

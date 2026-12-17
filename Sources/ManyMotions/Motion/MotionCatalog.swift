@@ -71,6 +71,16 @@ struct MotionTemplate: Codable, Identifiable, Hashable, Sendable {
     let props: [String: MotionValue]
     var slots: Int?
     var optionalSlot: Bool?
+    /// "lottie" for the native templates in `Resources/LottieTemplates`; nil for Remotion compositions.
+    var engine: String?
+    /// How to use the template (part of the template's skill text).
+    var instructions: String?
+    /// Character limits per text field.
+    var maxChars: [String: Int]?
+    /// Whether the template stretches to the requested length (transitions keep their own).
+    var retime: Bool?
+
+    var isLottie: Bool { engine == "lottie" }
 
     var slotCount: Int { slots ?? 0 }
     var needsClip: Bool { kind == .slot }
@@ -99,18 +109,66 @@ struct MotionCatalog: Codable, Sendable {
         return BundledResource.url("MotionTemplates")
     }
 
-    nonisolated static let shared: MotionCatalog = {
-        guard let url = root?.appendingPathComponent("catalog.json"),
+    /// The native Lottie templates (one folder per template: a Lottie per aspect, template.json, preview, poster).
+    nonisolated static var lottieRoot: URL? {
+        if let override = ProcessInfo.processInfo.environment["MANYMOTIONS_LOTTIE_TEMPLATES_DIR"], !override.isEmpty {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        return BundledResource.url("LottieTemplates")
+    }
+
+    /// Remotion compositions need the separately downloaded renderer (and a Remotion licence for companies
+    /// over three people), so they are listed only when switched on.
+    nonisolated static var includesRemotion: Bool {
+        ProcessInfo.processInfo.environment["MANYMOTIONS_REMOTION_TEMPLATES"] == "1"
+            || UserDefaults.standard.bool(forKey: "motionTemplatesRemotion")
+    }
+
+    private struct LottieCatalogFile: Decodable {
+        let version: Int
+        let templates: [MotionTemplate]
+    }
+
+    nonisolated static let lottie: [MotionTemplate] = {
+        guard let url = lottieRoot?.appendingPathComponent("catalog.json"),
               let data = try? Data(contentsOf: url),
-              let catalog = try? JSONDecoder().decode(MotionCatalog.self, from: data)
-        else { return MotionCatalog(version: 0, defaults: [:], useCases: [], templates: []) }
-        return catalog
+              let file = try? JSONDecoder().decode(LottieCatalogFile.self, from: data)
+        else { return [] }
+        return file.templates
+    }()
+
+    nonisolated static let shared: MotionCatalog = {
+        let remotion: MotionCatalog? = includesRemotion ? {
+            guard let url = root?.appendingPathComponent("catalog.json"),
+                  let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(MotionCatalog.self, from: data)
+        }() : nil
+        let native = Set(lottie.map(\.id))
+        let others = (remotion?.templates ?? []).filter { !native.contains($0.id) }
+        return MotionCatalog(
+            version: 2,
+            defaults: remotion?.defaults ?? ["accent": .string("#E02E24"), "background": .string("#F4F2EE"), "ink": .string("#111111")],
+            useCases: remotion?.useCases ?? ["Social", "Ads", "Explainer", "Talking head", "Interview"],
+            templates: lottie + others
+        )
     }()
 
     func template(_ id: String) -> MotionTemplate? { templates.first { $0.id == id } }
 
-    static func previewURL(_ id: String) -> URL? { root?.appendingPathComponent("previews/\(id).mp4") }
-    static func posterURL(_ id: String) -> URL? { root?.appendingPathComponent("posters/\(id).jpg") }
+    static func previewURL(_ id: String) -> URL? {
+        if let url = lottieRoot?.appendingPathComponent("\(id)/preview.mp4"), FileManager.default.fileExists(atPath: url.path) { return url }
+        return root?.appendingPathComponent("previews/\(id).mp4")
+    }
+
+    static func posterURL(_ id: String) -> URL? {
+        if let url = lottieRoot?.appendingPathComponent("\(id)/poster.jpg"), FileManager.default.fileExists(atPath: url.path) { return url }
+        return root?.appendingPathComponent("posters/\(id).jpg")
+    }
+
+    /// The template's Lottie for an aspect ("16:9", "9:16", "1:1").
+    static func lottieURL(_ id: String, aspect: String) -> URL? {
+        lottieRoot?.appendingPathComponent("\(id)/\(aspect.replacingOccurrences(of: ":", with: "x")).json")
+    }
 
     /// The template's defaults merged with `overrides`; unknown keys are refused by the caller.
     func resolvedProps(_ template: MotionTemplate, overrides: [String: MotionValue]) -> [String: MotionValue] {

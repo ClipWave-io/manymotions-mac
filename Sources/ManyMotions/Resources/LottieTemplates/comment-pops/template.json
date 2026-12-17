@@ -1,0 +1,33 @@
+{
+ "id": "comment-pops",
+ "engine": "lottie",
+ "component": "comment-pops",
+ "title": "Comment Pops",
+ "category": "Layout",
+ "tags": [
+  "social",
+  "comments",
+  "proof"
+ ],
+ "kind": "overlay",
+ "seconds": 5,
+ "description": "Up to three comment bubbles pop in and stack; for social proof and reactions.",
+ "fields": [
+  "items",
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {
+  "items": [
+   "this is so clean",
+   "how did you make this??",
+   "saving this one"
+  ]
+ },
+ "maxChars": {
+  "items": 30
+ },
+ "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+ "retime": true
+}

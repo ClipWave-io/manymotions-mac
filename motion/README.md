@@ -1,5 +1,13 @@
 # Motion templates
 
+**Since batch 9 the app's templates are native Lottie** (`lottie/`: `build.py` writes 20 templates × 3 aspects into
+`Sources/ManyMotions/Resources/LottieTemplates`; rendered by lottie-ios, the same path as imported Lottie clips, so
+preview == export, no download). Every template is checked by the animation harness (`scripts/animation-check.sh`,
+`docs/parity/animation/RESEARCH.md`). The Remotion compositions below are kept as an optional path, listed only when
+`motionTemplatesRemotion` (UserDefaults) or `MANYMOTIONS_REMOTION_TEMPLATES=1` is set.
+
+## Remotion (optional)
+
 Motion-graphics templates for ManyMotions for Mac, written as [Remotion](https://www.remotion.dev) compositions.
 Each template is parameterised by text, numbers, colours (`accent`, `background`, `ink`), font, duration, aspect
 (16:9, 9:16, 1:1) and a transparent-background switch; layout templates also take the user's clip.

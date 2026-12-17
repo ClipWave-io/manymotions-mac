@@ -1,0 +1,41 @@
+{
+ "id": "counter-rise",
+ "engine": "lottie",
+ "component": "counter-rise",
+ "title": "Counter",
+ "category": "Motion",
+ "tags": [
+  "stat",
+  "number",
+  "milestone",
+  "data"
+ ],
+ "kind": "full",
+ "seconds": 4.5,
+ "description": "A big number counts up with a label above and an accent rule; for stats and milestones.",
+ "fields": [
+  "label",
+  "value",
+  "prefix",
+  "suffix",
+  "subtitle",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "label": "MONTHLY ACTIVE USERS",
+  "value": 120000,
+  "prefix": "",
+  "suffix": "+",
+  "subtitle": "and growing every week"
+ },
+ "maxChars": {
+  "label": 32,
+  "subtitle": 40,
+  "prefix": 3,
+  "suffix": 4
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

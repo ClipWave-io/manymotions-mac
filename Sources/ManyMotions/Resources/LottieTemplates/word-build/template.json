@@ -1,0 +1,34 @@
+{
+ "id": "word-build",
+ "engine": "lottie",
+ "component": "word-build",
+ "title": "Word Build",
+ "category": "Title",
+ "tags": [
+  "headline",
+  "hook",
+  "kinetic"
+ ],
+ "kind": "full",
+ "seconds": 4,
+ "description": "A headline of up to six words rises word by word from a mask; one word can take the accent.",
+ "fields": [
+  "title",
+  "highlight",
+  "subtitle",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "title": "Make every second count",
+  "highlight": "count",
+  "subtitle": ""
+ },
+ "maxChars": {
+  "title": 40,
+  "subtitle": 48
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

@@ -1,0 +1,35 @@
+{
+ "id": "end-card",
+ "engine": "lottie",
+ "component": "end-card",
+ "title": "End Card",
+ "category": "Title",
+ "tags": [
+  "cta",
+  "outro",
+  "ad"
+ ],
+ "kind": "full",
+ "seconds": 4.5,
+ "description": "A closing line with a call-to-action button and a URL; for the last seconds of an ad.",
+ "fields": [
+  "title",
+  "label",
+  "url",
+  "accent",
+  "ink",
+  "background"
+ ],
+ "props": {
+  "title": "Start creating today",
+  "label": "Try it free",
+  "url": "manymotions.com"
+ },
+ "maxChars": {
+  "title": 28,
+  "label": 18,
+  "url": 32
+ },
+ "instructions": "Full-frame card on its own background. Place it between shots or over a pause; it exits by itself in the last 0.4 s.",
+ "retime": true
+}

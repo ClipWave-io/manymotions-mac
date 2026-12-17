@@ -56,44 +56,40 @@ enum TextAnimator {
         return state
     }
 
+    // Curves and timings follow docs/parity/animation/RESEARCH.md: entrances decelerate (expo / quint out)
+    // over 0.4–0.8 s, opacity fades cubic-out and never jumps more than ~25 % in a frame, scale starts at
+    // 80–90 % (never from nothing), overshoot only from a damped spring and at most a few percent.
     private static func clipEntry(_ preset: TextAnimation.Preset, _ anim: TextAnimation, rel: Int) -> ClipState {
         let dur = entranceFrames(anim)
-        let t = progress(rel, start: 0, dur: dur)
         let raw = linear(rel, start: 0, dur: dur)
+        guard raw < 1 else { return .identity }
+        let e = expoOut(raw)
         switch preset {
         case .fadeIn:
-            return ClipState(opacity: Float(t))
+            return ClipState(opacity: Float(cubicOut(raw)))
         case .popIn:
-            return ClipState(opacity: Float(t), scale: 0.6 + 0.4 * CGFloat(t))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 2))), scale: 0.82 + 0.18 * CGFloat(springOut(raw, damping: 0.62)))
         case .punchIn:
-            let e = Interpolation.easeOut.curve(raw)
-            return ClipState(opacity: Float(min(1, raw * 3)), scale: 1 + 0.35 * CGFloat(1 - e))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 1.6))), scale: 1 + 0.22 * CGFloat(1 - e))
         case .slideIn:
-            let e = Interpolation.easeOut.curve(raw)
-            return ClipState(opacity: Float(min(1, raw * 2)), dx: -0.06 * CGFloat(1 - e))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 2.2))), dx: -0.06 * CGFloat(1 - e))
         case .slideUp:
-            return ClipState(opacity: Float(t), dy: 0.05 * (1 - CGFloat(t)))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 2))), dy: 0.045 * CGFloat(1 - e))
         case .bounce:
-            let drop = 1 - bounceOut(raw)
-            return ClipState(opacity: Float(min(1, raw * 4)), scale: 0.92 + 0.08 * CGFloat(Interpolation.overshoot.curve(raw)),
-                             dy: -0.09 * CGFloat(drop))
+            // Drops in and lands with one small, damped bounce.
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 3))), dy: -0.06 * CGFloat(1 - springOut(raw, damping: 0.45)))
         case .elastic:
-            return ClipState(opacity: Float(min(1, raw * 5)), scale: CGFloat(max(0.01, elasticOut(raw))))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 3))), scale: 0.8 + 0.2 * CGFloat(springOut(raw, damping: 0.4)))
         case .blurIn:
-            let e = Interpolation.easeOut.curve(raw)
-            return ClipState(opacity: Float(min(1, raw * 1.6)), scale: 1 + 0.12 * CGFloat(1 - e), blur: 0.025 * CGFloat(1 - e))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 1.6))), scale: 1 + 0.08 * CGFloat(1 - e), blur: 0.02 * CGFloat(1 - quintOut(raw)))
         case .flip:
-            let e = Interpolation.overshoot.curve(raw)
-            return ClipState(opacity: Float(min(1, raw * 2.5)), flip: 88 * CGFloat(1 - e))
+            return ClipState(opacity: Float(cubicOut(min(1, raw * 2.5))), flip: 70 * CGFloat(1 - springOut(raw, damping: 0.6)))
         case .maskWipe:
-            let e = Interpolation.smooth.curve(raw)
-            return ClipState(dx: -0.015 * CGFloat(1 - e), reveal: CGFloat(e))
+            let w = inOutCubic(raw)
+            return ClipState(dx: -0.015 * CGFloat(1 - quintOut(raw)), reveal: CGFloat(w))
         case .glitch:
-            // Strong on entry, then short recurring bursts while the title holds.
-            let entry = 1 - raw
-            let cycle = rel % 48
-            let burst: Double = (cycle >= 36 && cycle < 40) ? 0.55 : 0
-            let amount = max(entry * entry, burst)
+            // A burst on arrival that decays; it does not come back (repeated flashes fail WCAG 2.3.1).
+            let amount = (1 - raw) * (1 - raw)
             guard amount > 0.001 else { return .identity }
             return ClipState(opacity: Float(min(1, raw * 3 + 0.4)), glitch: CGFloat(amount), glitchSeed: rel)
         default:
@@ -101,44 +97,58 @@ enum TextAnimator {
         }
     }
 
-    /// Line `index` enters a beat after the line above it.
+    /// Line `index` enters a beat (200 ms at the default speed) after the line above it.
     static func lineTiming(index: Int, anim: TextAnimation) -> WordTiming {
         let hand = max(1, anim.perWordFrames)
-        return WordTiming(text: "", startFrame: index * hand * 2, endFrame: index * hand * 2 + hand * 3)
+        return WordTiming(text: "", startFrame: index * hand, endFrame: index * hand + hand * 3)
     }
 
     static func lineState(_ anim: TextAnimation, line: WordTiming, rel: Int, base: TextStyle.RGBA) -> WordState {
         let raw = linear(rel, start: line.startFrame, dur: max(1, line.endFrame - line.startFrame))
-        let e = Interpolation.easeOut.curve(raw)
+        let e = expoOut(raw)
         switch anim.preset {
-        case .lineFade: return WordState(opacity: Float(smoothstep(raw)), color: base)
-        case .lineRise: return WordState(opacity: Float(min(1, raw * 2)), dy: 0.6 * CGFloat(1 - e), color: base)
-        case .lineBlur: return WordState(opacity: Float(min(1, raw * 1.5)), color: base, blur: 0.35 * CGFloat(1 - e))
+        case .lineFade: return WordState(opacity: Float(cubicOut(raw)), color: base)
+        case .lineRise: return WordState(opacity: Float(cubicOut(min(1, raw * 2))), dy: 0.5 * CGFloat(1 - e), color: base)
+        case .lineBlur: return WordState(opacity: Float(cubicOut(min(1, raw * 1.5))), color: base, blur: 0.3 * CGFloat(1 - quintOut(raw)))
         default: return WordState(color: base)
         }
     }
 
-    /// Staggered per-letter timings: each letter starts a few frames after the previous one.
+    /// Per-letter timings: a 33 ms stagger (one frame at 30 fps for the default speed), so a word builds in a beat.
     static func letterTimings(count: Int, anim: TextAnimation) -> [WordTiming] {
         let hand = max(1, anim.perWordFrames)
-        let stagger = max(1, hand / 3)
-        return (0..<count).map { WordTiming(text: "", startFrame: $0 * stagger, endFrame: $0 * stagger + hand * 2) }
+        let stagger = max(1, hand / 4)
+        let length = anim.preset == .wave ? hand * 3 : hand * 2
+        return (0..<count).map { WordTiming(text: "", startFrame: $0 * stagger, endFrame: $0 * stagger + length) }
     }
 
-    /// Per-letter state; `index` orders letters for the wave phase.
+    /// Per-letter state; `index` alternates the split direction.
     static func letterState(_ anim: TextAnimation, letter: WordTiming, index: Int, rel: Int, base: TextStyle.RGBA) -> WordState {
+        guard rel >= letter.startFrame else { return WordState(opacity: 0, color: base) }
         let raw = linear(rel, start: letter.startFrame, dur: max(1, letter.endFrame - letter.startFrame))
+        guard raw < 1 else { return WordState(color: base) }
+        let e = expoOut(raw)
         switch anim.preset {
         case .splitLetters:
-            let e = Interpolation.overshoot.curve(raw)
-            return WordState(opacity: Float(min(1, raw * 3)), scale: 0.3 + 0.7 * CGFloat(e), dy: -0.9 * CGFloat(1 - e),
-                             rotation: CGFloat((index % 2 == 0 ? -1 : 1) * 14 * (1 - e)), color: base)
+            return WordState(opacity: Float(cubicOut(min(1, raw * 1.5))), scale: 0.8 + 0.2 * CGFloat(e), dy: 0.6 * CGFloat(1 - e),
+                             rotation: CGFloat((index % 2 == 0 ? -1 : 1) * 10 * (1 - e)), color: base)
         case .wave:
-            let phase = Double(rel) * 0.22 - Double(index) * 0.55
-            return WordState(opacity: Float(min(1, raw * 2)), dy: CGFloat(sin(phase) * 0.16), color: base)
+            // Each letter springs up past its line and settles: the stagger turns that into a ripple.
+            return WordState(opacity: Float(cubicOut(min(1, raw * 3))), dy: 0.45 * CGFloat(1 - springOut(raw, damping: 0.45)), color: base)
         default:
             return WordState(color: base)
         }
+    }
+
+    /// Frames between word starts when a title (no transcript) builds word by word: 100 ms at the default speed.
+    static func wordStagger(_ anim: TextAnimation) -> Int {
+        max(2, Int((Double(max(1, anim.perWordFrames)) * 0.5).rounded()))
+    }
+
+    /// Word-by-word entrances that should build as one gesture on a title instead of following speech.
+    static func buildsWordsAsTitle(_ anim: TextAnimation) -> Bool {
+        if let composition = anim.composition { return composition.delivery == .word && composition.highlight == .none }
+        return [.wordReveal, .wordSlide, .wordPop].contains(anim.preset)
     }
 
     /// Content with every number counted from zero toward its value at `rel`.
@@ -188,15 +198,16 @@ enum TextAnimator {
         let hand = max(1, anim.perWordFrames)
         switch anim.preset {
         case .wordReveal:
-            let t = progress(rel, start: word.startFrame, dur: hand)
-            return WordState(opacity: Float(t), color: activeTint(anim, word, rel, base))
+            let raw = linear(rel, start: word.startFrame, dur: max(2, hand * 3 / 2))
+            return WordState(opacity: Float(cubicOut(raw)), color: activeTint(anim, word, rel, base))
         case .wordPop:
-            let pop = rel >= word.startFrame ? Interpolation.overshoot.curve(linear(rel, start: word.startFrame, dur: max(2, hand))) : 0
-            return WordState(opacity: Float(min(1, max(0, pop * 1.6))), scale: CGFloat(0.5 + 0.5 * pop),
+            guard rel >= word.startFrame else { return WordState(opacity: 0, color: base) }
+            let raw = linear(rel, start: word.startFrame, dur: max(4, hand * 2))
+            return WordState(opacity: Float(cubicOut(min(1, raw * 1.5))), scale: CGFloat(0.8 + 0.2 * springOut(raw, damping: 0.55)),
                              color: activeTint(anim, word, rel, base))
         case .wordSlide:
-            let t = progress(rel, start: word.startFrame, dur: hand)
-            return WordState(opacity: Float(t), dy: 0.5 * (1 - CGFloat(t)), color: activeTint(anim, word, rel, base))
+            let raw = linear(rel, start: word.startFrame, dur: max(2, hand * 2))
+            return WordState(opacity: Float(cubicOut(min(1, raw * 2))), dy: 0.5 * CGFloat(1 - expoOut(raw)), color: activeTint(anim, word, rel, base))
         case .highlightPop:
             let ramp = min(hand, 4)
             let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
@@ -209,9 +220,9 @@ enum TextAnimator {
         case .wordPunch:
             let ramp = min(hand, 3)
             let on = heldHighlightAmount(rel, word: word, nextWord: nextWord, ramp: ramp)
-            let pop = rel >= word.startFrame
-                ? Interpolation.overshoot.curve(linear(rel, start: word.startFrame, dur: max(2, hand))) : 0
-            return WordState(opacity: Float(min(1, max(0, pop * 1.5))), scale: CGFloat(0.88 + 0.12 * pop + 0.06 * on),
+            guard rel >= word.startFrame else { return WordState(opacity: 0, color: base) }
+            let raw = linear(rel, start: word.startFrame, dur: max(4, hand * 2))
+            return WordState(opacity: Float(cubicOut(min(1, raw * 1.5))), scale: CGFloat(0.88 + 0.12 * springOut(raw, damping: 0.6) + 0.05 * on),
                              color: lerp(base, highlight, CGFloat(on)))
         case .karaoke:
             let span = max(1, word.endFrame - word.startFrame)
@@ -226,24 +237,24 @@ enum TextAnimator {
 
     /// One unit (a line or a word) arriving with `effect`, `raw` 0→1 across its entrance.
     static func unitState(_ effect: TextAnimation.Effect, raw: Double, base: TextStyle.RGBA) -> WordState {
-        let e = Interpolation.easeOut.curve(raw)
+        guard raw < 1 else { return WordState(color: base) }
+        let e = expoOut(raw)
         switch effect {
         case .none, .typewriter:
             return WordState(color: base)
         case .fade:
-            return WordState(opacity: Float(smoothstep(raw)), color: base)
+            return WordState(opacity: Float(cubicOut(raw)), color: base)
         case .rise:
-            return WordState(opacity: Float(min(1, raw * 2)), dy: 0.6 * CGFloat(1 - e), color: base)
+            return WordState(opacity: Float(cubicOut(min(1, raw * 2))), dy: 0.5 * CGFloat(1 - e), color: base)
         case .pop:
-            let pop = Interpolation.overshoot.curve(raw)
-            return WordState(opacity: Float(min(1, max(0, pop * 1.6))), scale: CGFloat(0.5 + 0.5 * pop), color: base)
+            return WordState(opacity: Float(cubicOut(min(1, raw * 1.5))), scale: CGFloat(0.8 + 0.2 * springOut(raw, damping: 0.55)), color: base)
         case .punchIn:
-            return WordState(opacity: Float(min(1, raw * 3)), scale: 1 + 0.45 * CGFloat(1 - e), color: base)
+            return WordState(opacity: Float(cubicOut(min(1, raw * 1.6))), scale: 1 + 0.22 * CGFloat(1 - e), color: base)
         case .blurIn:
-            return WordState(opacity: Float(min(1, raw * 1.5)), color: base, blur: 0.35 * CGFloat(1 - e))
+            return WordState(opacity: Float(cubicOut(min(1, raw * 1.5))), color: base, blur: 0.3 * CGFloat(1 - quintOut(raw)))
         case .fromLeft, .fromRight:
             let side: CGFloat = effect == .fromLeft ? -1 : 1
-            return WordState(opacity: Float(min(1, raw * 2)), dx: side * 1.2 * CGFloat(1 - e), color: base)
+            return WordState(opacity: Float(cubicOut(min(1, raw * 2))), dx: side * 1.0 * CGFloat(1 - e), color: base)
         }
     }
 
@@ -262,7 +273,7 @@ enum TextAnimator {
         var state: WordState
         switch composition.delivery {
         case .word:
-            let duration = effect == .pop || effect == .punchIn ? max(2, hand) : hand
+            let duration = effect == .pop || effect == .punchIn ? max(4, hand * 2) : max(2, hand * 3 / 2)
             state = rel >= word.startFrame
                 ? unitState(effect, raw: linear(rel, start: word.startFrame, dur: duration), base: base)
                 : WordState(opacity: 0, color: base)
@@ -333,21 +344,30 @@ enum TextAnimator {
         return min(rampIn, rampOut)
     }
 
-    // MARK: - Helpers
+    // MARK: - Curves
 
-    private static func bounceOut(_ t: Double) -> Double {
-        let n = 7.5625, d = 2.75
-        if t < 1 / d { return n * t * t }
-        if t < 2 / d { let u = t - 1.5 / d; return n * u * u + 0.75 }
-        if t < 2.5 / d { let u = t - 2.25 / d; return n * u * u + 0.9375 }
-        let u = t - 2.625 / d
-        return n * u * u + 0.984375
+    /// easeOutExpo, normalised to reach exactly 1.
+    static func expoOut(_ x: Double) -> Double {
+        x >= 1 ? 1 : x <= 0 ? 0 : (1 - pow(2, -10 * x)) / (1 - pow(2, -10))
     }
 
-    private static func elasticOut(_ t: Double) -> Double {
-        guard t > 0 else { return 0 }
-        guard t < 1 else { return 1 }
-        return pow(2, -10 * t) * sin((t * 10 - 0.75) * (2 * .pi / 3)) + 1
+    static func quintOut(_ x: Double) -> Double { let u = 1 - min(1, max(0, x)); return 1 - u * u * u * u * u }
+
+    static func cubicOut(_ x: Double) -> Double { let u = 1 - min(1, max(0, x)); return 1 - u * u * u }
+
+    static func inOutCubic(_ x: Double) -> Double {
+        let x = min(1, max(0, x))
+        return x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
+    }
+
+    /// A damped spring from 0 to 1 that has settled (within 1 %) at x = 1. Damping ratio 0.4–0.7:
+    /// overshoot exp(-πζ/√(1-ζ²)) is 25 % at 0.4, 16 % at 0.5, 9 % at 0.6, 5 % at 0.7.
+    static func springOut(_ x: Double, damping zeta: Double) -> Double {
+        guard x > 0 else { return 0 }
+        guard x < 1 else { return 1 }
+        let omega = 4.6 / zeta  // natural frequency so the envelope is down to 1 % at x = 1
+        let wd = omega * (1 - zeta * zeta).squareRoot()
+        return 1 - exp(-zeta * omega * x) * (cos(wd * x) + zeta * omega / wd * sin(wd * x))
     }
 
     /// Eased 0→1 ramp across `dur` frames starting at `start`.

@@ -71,18 +71,18 @@ struct TextRasterCacheTests {
     }
 
     @Test func perWordSteadyFramesReuseRasterAndRampsDoNot() {
-        // Five tokens over 90 frames → ramps start at 0, 18, 36, 54, 72 and settle after 6 frames.
+        // A title (no transcript) builds its four words 3 frames apart; each lands 9 frames after it starts.
         let c = clip(content: "ONE TWO THREE \(uniqueContent("FOUR"))",
                      anim: TextAnimation(preset: .wordReveal, perWordFrames: 6))
         let steady = rasterCount(of: c.textContent!) {
-            _ = TextFrameRenderer.image(clip: c, frame: 8, renderSize: size)
-            _ = TextFrameRenderer.image(clip: c, frame: 14, renderSize: size)
+            _ = TextFrameRenderer.image(clip: c, frame: 30, renderSize: size)
+            _ = TextFrameRenderer.image(clip: c, frame: 50, renderSize: size)
         }
         #expect(steady == 1, "steady per-word frames must reuse the raster, got \(steady)")
 
         let ramping = rasterCount(of: c.textContent!) {
-            _ = TextFrameRenderer.image(clip: c, frame: 20, renderSize: size)
-            _ = TextFrameRenderer.image(clip: c, frame: 21, renderSize: size)
+            _ = TextFrameRenderer.image(clip: c, frame: 4, renderSize: size)
+            _ = TextFrameRenderer.image(clip: c, frame: 5, renderSize: size)
         }
         #expect(ramping == 2, "distinct ramp states must re-raster, got \(ramping)")
     }

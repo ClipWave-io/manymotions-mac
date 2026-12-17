@@ -1,0 +1,39 @@
+{
+ "id": "presenter-panel",
+ "engine": "lottie",
+ "component": "presenter-panel",
+ "title": "Presenter Panel",
+ "category": "Layout",
+ "tags": [
+  "talking head",
+  "explainer",
+  "split"
+ ],
+ "kind": "overlay",
+ "seconds": 6,
+ "description": "A panel slides over one side of the frame with a title and three points; frame the speaker on the other side.",
+ "fields": [
+  "label",
+  "title",
+  "items",
+  "accent",
+  "plate",
+  "plateInk"
+ ],
+ "props": {
+  "label": "THREE REASONS",
+  "title": "Why teams switch to us",
+  "items": [
+   "Ships in minutes",
+   "No editing skills needed",
+   "Your brand, every time"
+  ]
+ },
+ "maxChars": {
+  "label": 22,
+  "title": 40,
+  "items": 28
+ },
+ "instructions": "Transparent overlay. Place it on a track above footage; keep faces and products clear of it (check with inspect_timeline).",
+ "retime": true
+}
